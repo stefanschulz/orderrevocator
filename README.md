@@ -18,6 +18,14 @@ The module implementation itself can be found in the orderrevocator subfolder,
 as the module must not contain any non-module files such as php-cs-fixer setup or build files.
 A Phing build-file is provided for creating an installable module package.
 
+## Releasing
+
+1. Set the new version in `orderrevocator/orderrevocator.php` and `build.xml`, then commit.
+2. Tag that commit with the same version number (e.g. `1.3.0`) and push the tag.
+
+The `Release` workflow runs the tests, builds the installable ZIP and attaches it to a GitHub release.
+It fails if the tag and the two version numbers differ.
+
 ## Reporting issues and suggestions
 
 You can report issues or submit suggestions with this module in the module's repository.

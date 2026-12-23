@@ -1,0 +1,55 @@
+name: Release
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring,intl,zip
+          tools: composer, phing
+
+      - name: Check that the tag matches the declared versions
+        run: |
+          module=$(sed -n "s/.*\$this->version = '\([^']*\)'.*/\1/p" orderrevocator/orderrevocator.php)
+          build=$(sed -n 's/.*<property name="version" value="\([^"]*\)".*/\1/p' build.xml)
+          echo "tag=$GITHUB_REF_NAME module=$module build.xml=$build"
+          test "$module" = "$GITHUB_REF_NAME" && test "$build" = "$GITHUB_REF_NAME"
+
+      - name: Run tests
+        run: |
+          cd orderrevocator
+          composer install --prefer-dist --no-progress
+          ./vendor/bin/phpunit
+
+      - name: Build package
+        run: phing package
+
+      - name: Verify package
+        run: |
+          zip="orderrevocator-$GITHUB_REF_NAME.zip"
+          list=$(unzip -Z1 "$zip")
+          for f in orderrevocator.php logo.png vendor/autoload.php controllers/front/form.php; do
+            grep -qx "orderrevocator/$f" <<< "$list" || { echo "missing: $f"; exit 1; }
+          done
+          if grep -E '^orderrevocator/(tests/.+|phpunit\.xml|\.phpunit|\.php-cs-fixer|coverage\.xml|vendor/phpunit/|vendor/bin/.+)' <<< "$list"; then
+            echo "development files in package"; exit 1
+          fi
+          if grep -v '^orderrevocator/' <<< "$list"; then
+            echo "entries outside the module folder"; exit 1
+          fi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "orderrevocator-$GITHUB_REF_NAME.zip" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
