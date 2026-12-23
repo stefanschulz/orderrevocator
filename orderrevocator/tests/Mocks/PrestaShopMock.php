@@ -26,7 +26,7 @@ class RedirectException extends Exception
 
 class Tools
 {
-    public const string TEST_TOKEN = 'unit-test-token';
+    public const TEST_TOKEN = 'unit-test-token';
 
     public static function getValue(string $key, $default = false)
     {

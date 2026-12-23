@@ -13,7 +13,7 @@ use PrestaShop\Module\OrderRevocator\Entity\Definitions;
  */
 class TranslationCompletenessTest extends TestCase
 {
-    private const string MODULE_ROOT = __DIR__ . '/../..';
+    private const MODULE_ROOT = __DIR__ . '/../..';
 
     /**
      * @return array<int, array{source: string, domainConstant: string, file: string}>
