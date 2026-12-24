@@ -32,6 +32,15 @@ jobs:
           composer install --prefer-dist --no-progress
           ./vendor/bin/phpunit
 
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v v="$GITHUB_REF_NAME" '
+            { sub(/\r$/, "") }
+            /^## / { if (found) exit; h=$2; gsub(/[][]/, "", h); if (h == v) { found=1; next } }
+            /^\[[^]]+\]:/ { next }
+            found && (started || NF) { started=1; print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "no CHANGELOG.md section for $GITHUB_REF_NAME"; exit 1; }
+
       - name: Build package
         run: phing package
 
@@ -52,4 +61,4 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "orderrevocator-$GITHUB_REF_NAME.zip" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "orderrevocator-$GITHUB_REF_NAME.zip" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

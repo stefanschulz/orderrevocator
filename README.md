@@ -20,11 +20,13 @@ A Phing build-file is provided for creating an installable module package.
 
 ## Releasing
 
-1. Set the new version in `orderrevocator/orderrevocator.php` and `build.xml`, then commit.
+1. Set the new version in `orderrevocator/orderrevocator.php` and `build.xml`, add its section to
+   `CHANGELOG.md` (`## [1.3.0] - YYYY-MM-DD`), then commit.
 2. Tag that commit with the same version number (e.g. `1.3.0`) and push the tag.
 
 The `Release` workflow runs the tests, builds the installable ZIP and attaches it to a GitHub release.
-It fails if the tag and the two version numbers differ.
+The section in `CHANGELOG.md` becomes the release description.
+It fails if the tag and the two version numbers differ, or if that section is missing.
 
 ## Reporting issues and suggestions
 
