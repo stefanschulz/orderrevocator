@@ -661,6 +661,47 @@ class OrderRevocatorFormControllerTest extends TestCase
         }
     }
 
+    public function testTextPartOfTheMailsShowsTheInputAsTyped(): void
+    {
+        $name = "Müller & O'Neil";
+        $message = "Zeile1 & \"Zitat\"\nZeile2 <b>";
+
+        $this->submit(['customer_name' => $name, 'message' => str_replace("\n", "\r\n", $message)]);
+
+        $this->assertCount(2, Mail::$log);
+        foreach (Mail::$log as $mail) {
+            foreach (['en', 'de'] as $iso) {
+                $template = __DIR__ . '/../../mails/' . $iso . '/' . $mail['template'];
+
+                $text = strtr(file_get_contents($template . '.txt'), $mail['templateVars']);
+                $this->assertStringContainsString($name, $text, $template);
+                $this->assertStringContainsString($message, $text, $template);
+                $this->assertStringNotContainsString('&amp;', $text, $template);
+                $this->assertStringNotContainsString('<br', $text, $template);
+
+                $html = strtr(file_get_contents($template . '.html'), $mail['templateVars']);
+                $this->assertStringContainsString('Müller &amp; O&#039;Neil', $html, $template);
+                $this->assertStringContainsString("Zeile1 &amp; &quot;Zitat&quot;<br />\nZeile2 &lt;b&gt;", $html, $template);
+                $this->assertStringNotContainsString($name, $html, $template);
+            }
+        }
+    }
+
+    public function testUnescapedVariablesAreUsedInTextTemplatesOnly(): void
+    {
+        $templates = glob(__DIR__ . '/../../mails/*/*.{html,txt}', GLOB_BRACE);
+        $this->assertNotEmpty($templates);
+
+        foreach ($templates as $template) {
+            $content = file_get_contents($template);
+            if (substr($template, -5) === '.html') {
+                $this->assertDoesNotMatchRegularExpression('/\{\w+_txt\}/', $content, $template);
+            } else {
+                $this->assertDoesNotMatchRegularExpression('/\{(customer_name|customer_email|order_reference|message)\}/', $content, $template);
+            }
+        }
+    }
+
     private function assertTranslatedWithDomain(OrderRevocatorFormModuleFrontController $controller, string $id, string $domain): void
     {
         foreach ($controller->translationLog as $entry) {

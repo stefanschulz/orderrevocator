@@ -1,14 +1,14 @@
-Hallo {customer_name},
+Hallo {customer_name_txt},
 
 wir haben den Wideruf Ihrer Bestellung erhalten. Diese E-Mail dient Ihnen als gesetzlich vorgeschriebene Bestätigung über den erfolgreichen Eingang Ihres Widerrufs.
 
 Zusammenfassung des Widerrufs:
 ==================================================
-Bestellnummer: {order_reference}
+Bestellnummer: {order_reference_txt}
 Eingangsdatum / Uhrzeit: {timestamp}
 
 Ihre Anmerkungen:
-{message}
+{message_txt}
 ==================================================
 
 Wir werden Ihren Widerruf nun schnellstmöglich bearbeiten. Sollten wir weitere Informationen benötigen oder die Rückabwicklung abgeschlossen sein, melden wir uns unverzüglich bei Ihnen.

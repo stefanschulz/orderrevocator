@@ -80,17 +80,30 @@ class RevocationMailer
     }
 
     /**
+     * PrestaShop fills the same variables into the .html and the .txt template.
+     * The .html templates use the escaped values, the .txt templates the ones
+     * ending in _txt, which are exactly what the customer typed.
+     *
      * @param array<string, mixed> $revocation
      *
      * @return array<string, string>
      */
     private function templateVars(array $revocation): array
     {
+        $name = (string) $revocation['customer_name'];
+        $email = (string) $revocation['customer_email'];
+        $orderReference = (string) $revocation['order_reference'];
+        $message = (string) $revocation['message'];
+
         return [
-            '{customer_name}' => htmlspecialchars((string) $revocation['customer_name']),
-            '{customer_email}' => htmlspecialchars((string) $revocation['customer_email']),
-            '{order_reference}' => htmlspecialchars((string) $revocation['order_reference']),
-            '{message}' => nl2br(htmlspecialchars((string) $revocation['message'])),
+            '{customer_name}' => htmlspecialchars($name),
+            '{customer_email}' => htmlspecialchars($email),
+            '{order_reference}' => htmlspecialchars($orderReference),
+            '{message}' => nl2br(htmlspecialchars($message)),
+            '{customer_name_txt}' => $name,
+            '{customer_email_txt}' => $email,
+            '{order_reference_txt}' => $orderReference,
+            '{message_txt}' => $message,
             '{timestamp}' => (string) $revocation['date_add'],
         ];
     }

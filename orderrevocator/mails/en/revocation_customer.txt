@@ -1,14 +1,14 @@
-Hello {customer_name},
+Hello {customer_name_txt},
 
 We have received your cancellation of your order. This email serves as the legally required confirmation that we have successfully received your cancellation on a durable medium.
 
 Summary of the cancellation:
 ==================================================
-Order reference: {order_reference}
+Order reference: {order_reference_txt}
 Date / Time received: {timestamp}
 
 Your comments:
-{message}
+{message_txt}
 ==================================================
 
 We will process your cancellation as soon as possible. Should we require any further information, or once the refund process has been completed, we will contact you immediately.

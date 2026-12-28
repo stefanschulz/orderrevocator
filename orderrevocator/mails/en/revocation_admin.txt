@@ -4,13 +4,13 @@ A new order cancellation has been received via the online form. The list of revo
 
 Details on cancellation:
 ==================================================
-Customer: {customer_name}
-E-Mail-Address: {customer_email}
-Order Reference: {order_reference}
+Customer: {customer_name_txt}
+E-Mail-Address: {customer_email_txt}
+Order Reference: {order_reference_txt}
 Date of receipt: {timestamp}
 
 Customer message:
-{message}
+{message_txt}
 ==================================================
 
 Please check the order in the PrestaShop admin panel and take the necessary steps to cancel it and issue a refund.

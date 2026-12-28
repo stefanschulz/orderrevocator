@@ -4,13 +4,13 @@ Hallo Admin,
 
 Details zum Widerruf:
 ==================================================
-Kunde: {customer_name}
-E-Mail-Adresse: {customer_email}
-Bestellnummer: {order_reference}
+Kunde: {customer_name_txt}
+E-Mail-Adresse: {customer_email_txt}
+Bestellnummer: {order_reference_txt}
 Zeitpunkt des Eingangs: {timestamp}
 
 Nachricht des Kunden:
-{message}
+{message_txt}
 ==================================================
 
 Bitte prüfen Sie die Bestellung im PrestaShop-Backoffice und leiten Sie die entsprechenden Schritte zur Stornierung und Rückzahlung ein.
