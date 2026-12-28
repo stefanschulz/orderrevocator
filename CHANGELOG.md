@@ -9,7 +9,7 @@ The revocation button in the shop footer is no longer hidden. Revocations are no
 ### Added
 - Stored revocations, listed under Orders > Revocations with search, resend, delete and delete all.
 - Configurable retention period for stored revocations (default 12 months).
-- Limits of 10 revocations per hour per IP address and 3 per hour per e-mail address.
+- Limits of 10 revocations per hour per IP address (IPv6: per /64 network) and 3 per hour per e-mail address.
 
 ### Changed
 - The 90 second pause applies only to the same order reference with the same e-mail address.

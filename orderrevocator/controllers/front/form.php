@@ -304,7 +304,23 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     {
         $address = (string) Tools::getRemoteAddr();
 
-        return $address === '' ? '' : hash_hmac('sha256', 'ip|' . $address, _COOKIE_KEY_);
+        return $address === '' ? '' : hash_hmac('sha256', 'ip|' . $this->limitedAddress($address), _COOKIE_KEY_);
+    }
+
+    /**
+     * What the limit counts as one visitor. An IPv6 connection usually has a whole
+     * /64 network to pick addresses from, so for IPv6 that network counts as one.
+     */
+    private function limitedAddress(string $address): string
+    {
+        $packed = filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ? false : inet_pton($address);
+
+        // an IPv4 address written as IPv6 (::ffff:a.b.c.d) stays a single address
+        if ($packed === false || str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+            return $address;
+        }
+
+        return inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
     }
 
     /**

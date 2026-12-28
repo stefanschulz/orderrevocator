@@ -322,6 +322,32 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertAccepted(['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
     }
 
+    public function testIpv6AddressesOfOneNetworkShareTheLimit(): void
+    {
+        for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_IP; ++$i) {
+            $_SERVER['REMOTE_ADDR'] = '2001:db8:1:2:' . dechex($i) . '::1';
+            $this->assertAccepted(['order_reference' => 'ORD' . $i, 'customer_email' => "c{$i}@example.com"]);
+        }
+
+        // another address and another spelling, same /64 network
+        $_SERVER['REMOTE_ADDR'] = '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff';
+        $this->assertRefused(self::TOO_MANY, ['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
+        // the neighbouring network is somebody else
+        $_SERVER['REMOTE_ADDR'] = '2001:db8:1:3::1';
+        $this->assertAccepted(['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
+    }
+
+    public function testIpv4AddressesWrittenAsIpv6AreCountedOneByOne(): void
+    {
+        for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_IP; ++$i) {
+            $_SERVER['REMOTE_ADDR'] = '::ffff:203.0.113.10';
+            $this->assertAccepted(['order_reference' => 'ORD' . $i, 'customer_email' => "c{$i}@example.com"]);
+        }
+
+        $_SERVER['REMOTE_ADDR'] = '::ffff:198.51.100.7';
+        $this->assertAccepted(['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
+    }
+
     public function testLimitsOnlyCountTheLastHour(): void
     {
         for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_EMAIL; ++$i) {

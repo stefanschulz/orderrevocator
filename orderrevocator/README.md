@@ -29,7 +29,7 @@ Access follows the permissions of the menu entry: *view* to see the list, *edit*
 
 The form sends mail to whatever address is typed in, so accepted revocations are limited:
 
-- at most 10 per hour from one IP address,
+- at most 10 per hour from one IP address (with IPv6: from one /64 network),
 - at most 3 per hour to one e-mail address,
 - the same order reference with the same e-mail address only once within 90 seconds.
 
