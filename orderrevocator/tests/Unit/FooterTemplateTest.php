@@ -28,6 +28,6 @@ class FooterTemplateTest extends TestCase
         $css = file_get_contents(__DIR__ . '/../../views/css/orderrevocator.css');
 
         $this->assertStringContainsString('wrapper orderrevocator-footer', $template);
-        $this->assertMatchesRegularExpression('/\.footer-container \.wrapper\.orderrevocator-footer \{\s*padding: 0 \.625rem;/', $css);
+        $this->assertMatchesRegularExpression('/\.footer-container \.wrapper\.orderrevocator-footer \{\s*padding: 0 \.625rem !important;/', $css);
     }
 }

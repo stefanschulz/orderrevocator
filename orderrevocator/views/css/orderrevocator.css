@@ -19,8 +19,8 @@ a.btn-orderrevocator {
         margin-bottom: 15px;
     }
 
-    /* Classic removes the padding of footer columns on phones, so heading and button would touch the edge. */
+    /* Classic removes the padding of footer columns on phones (with !important), so heading and button would touch the edge. */
     .footer-container .wrapper.orderrevocator-footer {
-        padding: 0 .625rem;
+        padding: 0 .625rem !important;
     }
 }
