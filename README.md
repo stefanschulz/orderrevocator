@@ -4,7 +4,7 @@
 
 Module providing a simple revocation function following EU regulations.
 
-## Compatability
+## Compatibility
 
 Requires PrestaShop 9.0 or later.
 

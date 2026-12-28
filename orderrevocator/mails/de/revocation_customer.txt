@@ -1,6 +1,6 @@
 Hallo {customer_name_txt},
 
-wir haben den Wideruf Ihrer Bestellung erhalten. Diese E-Mail dient Ihnen als gesetzlich vorgeschriebene Bestätigung über den erfolgreichen Eingang Ihres Widerrufs.
+wir haben den Widerruf Ihrer Bestellung erhalten. Diese E-Mail dient Ihnen als gesetzlich vorgeschriebene Bestätigung über den erfolgreichen Eingang Ihres Widerrufs.
 
 Zusammenfassung des Widerrufs:
 ==================================================

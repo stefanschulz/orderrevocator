@@ -23,7 +23,10 @@
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
 use PrestaShop\Module\OrderRevocator\Repository\RevocationRepository;
 use PrestaShop\Module\OrderRevocator\Service\RevocationMailer;
-use PrestaShopBundle\Translation\DomainNormalizer;
+
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
 
 /**
  * Class OrderRevocatorFormModuleFrontController
