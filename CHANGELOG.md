@@ -18,6 +18,7 @@ The revocation button in the shop footer is no longer hidden. Revocations are no
 - Text mail templates use the new `*_txt` variables.
 - Uninstalling or resetting the module keeps the stored revocations.
 - Building the package needs a globally installed Phing.
+- The English merchant mail says "Email address" instead of "E-Mail-Address".
 
 ### Fixed
 - The footer button was invisible in most views.
