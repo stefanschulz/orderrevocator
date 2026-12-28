@@ -112,6 +112,18 @@ class AdminOrderRevocatorRequestsControllerTest extends TestCase
         $this->assertEquals(RevocationRepository::MAIL_FAILED, $this->records()[0]['customer_mail_status']);
     }
 
+    public function testWithoutAKnownActionNothingIsChanged(): void
+    {
+        $this->add('ORD1');
+
+        $this->assertFalse((new AdminOrderRevocatorRequestsController())->postProcess());
+        [, $url] = $this->act('unknown', 1);
+
+        $this->assertNull($url);
+        $this->assertCount(1, $this->records());
+        $this->assertEmpty(Mail::$log);
+    }
+
     public function testRemoveDeletesThatRecordOnly(): void
     {
         $id = $this->add('ORD1');

@@ -123,6 +123,31 @@ class RevocationStorageTest extends TestCase
         $this->assertSame(['MARCH-1'], $this->references());
     }
 
+    /**
+     * In debug mode a failed query throws. None of it may stop a revocation from being accepted.
+     */
+    public function testAFailingDatabaseNeverStopsARevocation(): void
+    {
+        $repository = new RevocationRepository();
+        $repository->createTable();
+        Db::$failing = ['select', 'update', 'delete'];
+        Db::$throwOnFailure = true;
+
+        $this->assertSame('ran', $repository->exclusively(static fn (): string => 'ran'), 'Without the lock it runs anyway.');
+        $this->assertSame(0, $repository->countRecentByEmail('max@example.com', 3600));
+        $this->assertFalse($repository->hasRecent('max@example.com', 'ORD1', 90));
+        $this->assertFalse($repository->setMailStatus(1, true, true));
+        $repository->purgeExpired();
+    }
+
+    public function testInstallationFailsWithoutTheTable(): void
+    {
+        Db::$failing = ['create'];
+
+        $this->assertFalse((new Installer())->installStorage());
+        $this->assertFalse((bool) Configuration::getGlobalValue(RevocationRepository::RETENTION_CONFIG));
+    }
+
     public function testRetentionIsNeverShorterThanOneMonth(): void
     {
         (new RevocationRepository())->createTable();
