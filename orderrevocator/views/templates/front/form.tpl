@@ -46,7 +46,7 @@
                            class="col-md-3 form-control-label required">{l s='Your name' d='Modules.Orderrevocator.Shop'}</label>
                     <div class="col-md-6">
                         <input type="text" class="form-control" name="customer_name" id="customer_name" required
-                               value="{if isset($smarty.post.customer_name)}{$smarty.post.customer_name|escape:'html':'UTF-8'}{/if}">
+                               maxlength="{$max_length.customer_name}" value="{$form_values.customer_name|escape:'html':'UTF-8'}">
                     </div>
                 </div>
 
@@ -56,7 +56,7 @@
                            class="col-md-3 form-control-label required">{l s='Order reference' d='Modules.Orderrevocator.Shop'}</label>
                     <div class="col-md-6">
                         <input class="form-control" name="order_reference" id="order_reference" type="text" required
-                               value="{if isset($smarty.post.order_reference)}{$smarty.post.order_reference|escape:'html':'UTF-8'}{/if}">
+                               maxlength="{$max_length.order_reference}" value="{$form_values.order_reference|escape:'html':'UTF-8'}">
                         <small class="form-text text-muted">{l s='You can find the order number in your order confirmation.' d='Modules.Orderrevocator.Shop'}</small>
                     </div>
                 </div>
@@ -67,7 +67,7 @@
                            class="col-md-3 form-control-label required">{l s='Email address' d='Modules.Orderrevocator.Shop'}</label>
                     <div class="col-md-6">
                         <input class="form-control" name="customer_email" id="customer_email" type="email" required
-                               value="{if isset($smarty.post.customer_email)}{$smarty.post.customer_email|escape:'html':'UTF-8'}{/if}">
+                               maxlength="{$max_length.customer_email}" value="{$form_values.customer_email|escape:'html':'UTF-8'}">
                     </div>
                 </div>
 
@@ -77,7 +77,7 @@
                            class="col-md-3 form-control-label">{l s='Additional details / Reason (Optional)' d='Modules.Orderrevocator.Shop'}</label>
                     <div class="col-md-6">
                     <textarea class="form-control" name="message" id="message"
-                              rows="4">{if isset($smarty.post.message)}{$smarty.post.message|escape:'html':'UTF-8'}{/if}</textarea>
+                              rows="4" maxlength="{$max_length.message}">{$form_values.message|escape:'html':'UTF-8'}</textarea>
                     </div>
                 </div>
 

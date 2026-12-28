@@ -66,6 +66,18 @@
         <source>You have already submitted a cancellation request recently. Please wait a moment and try again, or contact us directly if this is urgent.</source>
         <target>Sie haben über dieses Formular bereits vor Kurzem einen Widerruf übermittelt. Bitte warten Sie einen Moment und versuchen Sie es erneut, oder kontaktieren Sie uns direkt, falls es dringend ist.</target>
       </trans-unit>
+      <trans-unit id="7e98e9dfd2fb35bc134f96b416ba1dd4">
+        <source>The order reference is too long (maximum 64 characters).</source>
+        <target>Die Bestellnummer ist zu lang (höchstens 64 Zeichen).</target>
+      </trans-unit>
+      <trans-unit id="0185a095bba6d72c278cafc3333edb70">
+        <source>Please, enter a valid message.</source>
+        <target>Bitte eine gültige Nachricht eingeben.</target>
+      </trans-unit>
+      <trans-unit id="00226d24639724945fe4f06c8e98574b">
+        <source>Your message is too long (maximum 5000 characters).</source>
+        <target>Ihre Nachricht ist zu lang (höchstens 5000 Zeichen).</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

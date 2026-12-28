@@ -185,6 +185,90 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertCount(3, $controller->errors);
     }
 
+    public function testArrayInputsProduceFieldErrorsInsteadOfACrash(): void
+    {
+        $controller = $this->newController();
+        $this->markFormAsRenderedInThePast($controller);
+        $_POST = $this->validPayload([
+            'customer_name' => ['a'],
+            'order_reference' => ['a'],
+            'customer_email' => ['a'],
+            'message' => ['a'],
+        ]);
+
+        $controller->initContent();
+
+        $this->assertEmpty(Mail::$log);
+        $this->assertSame(
+            [
+                'Please, enter a valid name.',
+                'Please, enter a valid email address.',
+                'The order reference contains invalid characters.',
+                'Please, enter a valid message.',
+            ],
+            $controller->errors
+        );
+        // the form is shown again, so nothing but strings may reach the template
+        $this->assertContainsOnly('string', $controller->context->smarty->assigned['form_values']);
+    }
+
+    public function testOverlongInputsAreRejected(): void
+    {
+        $controller = $this->newController();
+        $this->markFormAsRenderedInThePast($controller);
+        $_POST = $this->validPayload([
+            'customer_name' => str_repeat('a', Definitions::MAX_LENGTH_NAME + 1),
+            'order_reference' => str_repeat('A', Definitions::MAX_LENGTH_ORDER_REFERENCE + 1),
+            'customer_email' => str_repeat('a', 60) . '@' . str_repeat(str_repeat('b', 60) . '.', 4) . 'com',
+            'message' => str_repeat('m', Definitions::MAX_LENGTH_MESSAGE + 1),
+        ]);
+
+        $controller->initContent();
+
+        $this->assertEmpty(Mail::$log);
+        $this->assertSame(
+            [
+                'Please, enter a valid name.',
+                'Please, enter a valid email address.',
+                'The order reference is too long (maximum 64 characters).',
+                'Your message is too long (maximum 5000 characters).',
+            ],
+            $controller->errors
+        );
+    }
+
+    public function testInputsAtTheLimitAreAccepted(): void
+    {
+        $controller = $this->newController();
+        $this->markFormAsRenderedInThePast($controller);
+        $_POST = $this->validPayload([
+            'customer_name' => str_repeat('ä', Definitions::MAX_LENGTH_NAME),
+            'order_reference' => str_repeat('A', Definitions::MAX_LENGTH_ORDER_REFERENCE),
+            // a textarea sends CRLF, which counts as one character
+            'message' => str_repeat("\r\n", 10) . str_repeat('m', 100) . str_repeat("\r\n", 4890) . str_repeat('m', 10),
+        ]);
+
+        try {
+            $controller->initContent();
+            $this->fail('Expected a redirect after a successful submission.');
+        } catch (RedirectException $e) {
+            $this->assertStringContainsString('success=1', $e->getUrl());
+        }
+
+        $this->assertEmpty($controller->errors);
+        $this->assertCount(2, Mail::$log);
+    }
+
+    public function testFormCarriesTheServerLimitsAsMaxlength(): void
+    {
+        $template = file_get_contents(__DIR__ . '/../../views/templates/front/form.tpl');
+
+        foreach (['customer_name', 'order_reference', 'customer_email', 'message'] as $field) {
+            $this->assertStringContainsString('maxlength="{$max_length.' . $field . '}"', $template);
+        }
+        $this->assertStringNotContainsString('$smarty.post', $template);
+    }
+
     public function testValidSubmissionSendsBothMailsAndStartsTheCooldown(): void
     {
         $controller = $this->newController();

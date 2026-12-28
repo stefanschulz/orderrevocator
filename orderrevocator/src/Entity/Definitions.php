@@ -38,4 +38,10 @@ class Definitions
 
     /** Minimum time between two submissions from the same visitor. */
     public const RATE_LIMIT_COOLDOWN_SECONDS = 90;
+
+    /** Input limits, enforced by the server and mirrored as maxlength in the form. */
+    public const MAX_LENGTH_NAME = 255;
+    public const MAX_LENGTH_EMAIL = 255;
+    public const MAX_LENGTH_ORDER_REFERENCE = 64;
+    public const MAX_LENGTH_MESSAGE = 5000;
 }

@@ -28,6 +28,14 @@ use PrestaShopBundle\Translation\DomainNormalizer;
  */
 class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 {
+    /** @var array<string, string> what the visitor typed, to fill the form again */
+    private $formValues = [
+        'customer_name' => '',
+        'order_reference' => '',
+        'customer_email' => '',
+        'message' => '',
+    ];
+
     /**
      * @throws PrestaShopException
      */
@@ -47,6 +55,13 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         $this->context->smarty->assign([
             'action_url' => $this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form'),
             'errors' => $this->errors,
+            'form_values' => $this->formValues,
+            'max_length' => [
+                'customer_name' => Definitions::MAX_LENGTH_NAME,
+                'order_reference' => Definitions::MAX_LENGTH_ORDER_REFERENCE,
+                'customer_email' => Definitions::MAX_LENGTH_EMAIL,
+                'message' => Definitions::MAX_LENGTH_MESSAGE,
+            ],
             'success' => (bool) Tools::getValue('success'),
             'token' => Tools::getToken(false),
         ]);
@@ -56,6 +71,12 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 
     protected function handleRevocationSubmit(): void
     {
+        $input = [];
+        foreach (array_keys($this->formValues) as $field) {
+            $input[$field] = $this->readField($field);
+            $this->formValues[$field] = (string) $input[$field];
+        }
+
         // bot protection, check honeypot
         if (!empty(Tools::getValue('website_hp'))) {
             Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
@@ -82,22 +103,30 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             return;
         }
 
-        // load and validate input
-        $customerName = trim(Tools::getValue('customer_name'));
-        $orderReference = trim(Tools::getValue('order_reference'));
-        $customerEmail = trim((string) Tools::getValue('customer_email'));
-        $message = trim(Tools::getValue('message'));
+        // validate input
+        $customerName = $input['customer_name'];
+        $orderReference = $input['order_reference'];
+        $customerEmail = $input['customer_email'];
+        $message = $input['message'];
 
-        if (empty($customerName) || !Validate::isName($customerName)) {
+        if (empty($customerName) || !Validate::isName($customerName) || $this->isLongerThan($customerName, Definitions::MAX_LENGTH_NAME)) {
             $this->errors[] = $this->trans('Please, enter a valid name.', [], Definitions::TRANS_SHOP);
         }
 
-        if (empty($customerEmail) || !Validate::isEmail($customerEmail)) {
+        if (empty($customerEmail) || !Validate::isEmail($customerEmail) || $this->isLongerThan($customerEmail, Definitions::MAX_LENGTH_EMAIL)) {
             $this->errors[] = $this->trans('Please, enter a valid email address.', [], Definitions::TRANS_SHOP);
         }
 
         if (empty($orderReference) || !Validate::isReference($orderReference)) {
             $this->errors[] = $this->trans('The order reference contains invalid characters.', [], Definitions::TRANS_SHOP);
+        } elseif ($this->isLongerThan($orderReference, Definitions::MAX_LENGTH_ORDER_REFERENCE)) {
+            $this->errors[] = $this->trans('The order reference is too long (maximum 64 characters).', [], Definitions::TRANS_SHOP);
+        }
+
+        if ($message === null) {
+            $this->errors[] = $this->trans('Please, enter a valid message.', [], Definitions::TRANS_SHOP);
+        } elseif ($this->isLongerThan($message, Definitions::MAX_LENGTH_MESSAGE)) {
+            $this->errors[] = $this->trans('Your message is too long (maximum 5000 characters).', [], Definitions::TRANS_SHOP);
         }
 
         if (!empty($this->errors)) {
@@ -113,6 +142,27 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 
         // redirect, avoid page refresh duplicate submits
         Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
+    }
+
+    /**
+     * A submitted value as trimmed string with unix line breaks, or null if the
+     * request sent something else, e.g. an array (customer_name[]=a).
+     */
+    private function readField(string $key): ?string
+    {
+        $value = Tools::getValue($key, '');
+
+        if (!is_string($value)) {
+            return null;
+        }
+
+        // browsers send CRLF but count a line break as one character for maxlength
+        return trim(str_replace(["\r\n", "\r"], "\n", $value));
+    }
+
+    private function isLongerThan(string $value, int $limit): bool
+    {
+        return mb_strlen($value, 'UTF-8') > $limit;
     }
 
     /**
