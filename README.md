@@ -18,6 +18,17 @@ The module implementation itself can be found in the orderrevocator subfolder,
 as the module must not contain any non-module files such as php-cs-fixer setup or build files.
 A Phing build-file is provided for creating an installable module package.
 
+Phing has to be installed globally: the build replaces the module's `vendor/` folder with one without
+development packages, which would take a Phing inside it away while it runs. With Composer and Phing in
+your `PATH`, run in the repository root:
+
+```bash
+composer global require phing/phing   # once; or use the Phing PHAR
+phing package                         # creates orderrevocator-<version>.zip
+```
+
+The build installs the module's dependencies itself.
+
 ## Releasing
 
 1. Set the new version in `orderrevocator/orderrevocator.php` and `build.xml`, add its section to
