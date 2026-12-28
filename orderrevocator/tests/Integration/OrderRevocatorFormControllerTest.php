@@ -91,6 +91,12 @@ class OrderRevocatorFormControllerTest extends TestCase
         return $time . '.' . hash_hmac('sha256', 'orderrevocator|' . $time, _COOKIE_KEY_);
     }
 
+    /** A plain (int) cast would read "1798468400.8e46..." as a float with an exponent. */
+    private function timeIn(string $signed): int
+    {
+        return (int) explode('.', $signed)[0];
+    }
+
     /**
      * Without cookie and without the signed field there is nothing to judge the
      * speed by: the form is shown again instead of silently dropping the input.
@@ -110,7 +116,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertFalse($assigned['success']);
         $this->assertSame('max@example.com', $assigned['form_values']['customer_email']);
         $this->assertSame('Please cancel my order.', $assigned['form_values']['message']);
-        $this->assertEqualsWithDelta(time(), (int) $assigned['rendered_at'], 2, 'The next submission needs a timestamp.');
+        $this->assertEqualsWithDelta(time(), $this->timeIn($assigned['rendered_at']), 2, 'The next submission needs a timestamp.');
     }
 
     public function testTooFastSubmissionShowsTheFormAgainAndKeepsTheFirstTimestamp(): void
@@ -163,7 +169,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $controller->initContent();
 
         $rendered = $this->assigned($controller)['rendered_at'];
-        $this->assertSame($this->signed((int) $rendered), $rendered);
+        $this->assertSame($this->signed($this->timeIn($rendered)), $rendered);
         $template = file_get_contents(__DIR__ . '/../../views/templates/front/form.tpl');
         $this->assertStringContainsString('name="rendered_at"', $template);
     }
