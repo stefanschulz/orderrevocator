@@ -130,6 +130,25 @@ class TranslationCompletenessTest extends TestCase
     }
 
     /**
+     * The same for {l s='...' d='...'} in the templates.
+     */
+    public function testEveryTemplateStringHasATranslation(): void
+    {
+        $found = 0;
+
+        foreach (glob(self::MODULE_ROOT . '/views/templates/*/*.tpl') as $file) {
+            preg_match_all("/\\{l s='([^']*)' d='([^']+)'\\}/", file_get_contents($file), $matches, PREG_SET_ORDER);
+
+            foreach ($matches as [, $source, $domain]) {
+                ++$found;
+                $this->assertArrayHasKey($source, $this->loadXliffSources($domain), basename($file) . " uses '{$source}' without a translation.");
+            }
+        }
+
+        $this->assertGreaterThan(10, $found, 'Expected to find the template strings - did the extraction regex break?');
+    }
+
+    /**
      * A <source> entry with an empty <target> is an untranslated string that
      * slipped into the .xlf file - worth catching before release.
      */

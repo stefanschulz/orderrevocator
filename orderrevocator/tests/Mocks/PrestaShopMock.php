@@ -55,6 +55,16 @@ class Tools
     {
         throw new RedirectException($url);
     }
+
+    public static function redirectAdmin(string $url): void
+    {
+        throw new RedirectException($url);
+    }
+
+    public static function getAdminTokenLite(string $controller): string
+    {
+        return self::TEST_TOKEN;
+    }
 }
 
 class Validate
@@ -85,12 +95,28 @@ class Configuration
     {
         return self::$values[$key] ?? '';
     }
+
+    public static function getGlobalValue(string $key)
+    {
+        return self::$values[$key] ?? false;
+    }
+
+    public static function updateGlobalValue(string $key, $value): bool
+    {
+        self::$values[$key] = (string) $value;
+
+        return true;
+    }
 }
 
 class Mail
 {
+    public const METHOD_DISABLE = 3;
+
     /** @var array<int, array<string, mixed>> */
     public static array $log = [];
+    /** @var array<string, bool|Throwable> what Send() does, per template; true if not set */
+    public static array $results = [];
 
     public static function Send(
         int $idLang,
@@ -105,6 +131,10 @@ class Mail
         $modeSmtp = null,
         $templatePath = null,
         $die = true,
+        $idShop = null,
+        $bcc = null,
+        $replyTo = null,
+        $replyToName = '',
     ): bool {
         self::$log[] = [
             'idLang' => $idLang,
@@ -114,14 +144,25 @@ class Mail
             'to' => $to,
             'toName' => $toName,
             'templatePath' => $templatePath,
+            'idLang' => $idLang,
+            'die' => $die,
+            'idShop' => $idShop,
+            'replyTo' => $replyTo,
+            'replyToName' => $replyToName,
         ];
 
-        return true;
+        $result = self::$results[$template] ?? true;
+        if ($result instanceof Throwable) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     public static function reset(): void
     {
         self::$log = [];
+        self::$results = [];
     }
 }
 
@@ -152,7 +193,26 @@ class Cookie
 
 class Language
 {
-    public int $id = 1;
+    private const LANGUAGES = [
+        1 => ['id_lang' => 1, 'iso_code' => 'en', 'locale' => 'en-US'],
+        2 => ['id_lang' => 2, 'iso_code' => 'de', 'locale' => 'de-DE'],
+    ];
+
+    public int $id;
+    public string $iso_code;
+    public string $locale;
+
+    public function __construct(?int $id = null)
+    {
+        $this->id = $id ?? 1;
+        $this->iso_code = self::LANGUAGES[$this->id]['iso_code'];
+        $this->locale = self::LANGUAGES[$this->id]['locale'];
+    }
+
+    public static function getLanguages(bool $active = true): array
+    {
+        return array_values(self::LANGUAGES);
+    }
 }
 
 class Link
@@ -166,6 +226,63 @@ class Link
         }
 
         return $url;
+    }
+
+    public function getPageLink(string $controller, $ssl = null): string
+    {
+        return "https://shop.test/{$controller}";
+    }
+
+    public function getAdminLink(string $controller, bool $withToken = true, array $sfParams = [], array $params = []): string
+    {
+        if ($withToken) {
+            $params['_token'] = 'admin-token';
+        }
+
+        return "https://shop.test/admin/{$controller}?" . http_build_query($params);
+    }
+}
+
+class TranslatorStub
+{
+    /** @var array<int, array{id: string, domain: ?string, locale: ?string}> */
+    public static array $log = [];
+
+    public function trans(string $id, array $params = [], ?string $domain = null, ?string $locale = null): string
+    {
+        self::$log[] = ['id' => $id, 'domain' => $domain, 'locale' => $locale];
+
+        return $locale === null ? $id : "[{$locale}] {$id}";
+    }
+}
+
+class Shop
+{
+    public int $id = 1;
+    /** @var int[] the shops of the current back office context */
+    public static array $contextIds = [1];
+
+    public static function getContextListShopID(): array
+    {
+        return self::$contextIds;
+    }
+
+    public static function addSqlRestriction($share = false, ?string $alias = null): string
+    {
+        return ' AND ' . ($alias === null ? '' : $alias . '.') . 'id_shop IN (' . implode(',', self::$contextIds) . ')';
+    }
+}
+
+class PrestaShopLogger
+{
+    /** @var array<int, array{message: string, severity: int, objectId: ?int}> */
+    public static array $log = [];
+
+    public static function addLog($message, $severity = 1, $errorCode = null, $objectType = null, $objectId = null, $allowDuplicate = false): bool
+    {
+        self::$log[] = ['message' => $message, 'severity' => $severity, 'objectId' => $objectId];
+
+        return true;
     }
 }
 
@@ -197,9 +314,16 @@ class Context
     public Link $link;
     public SmartyStub $smarty;
     public ControllerStub $controller;
+    public Shop $shop;
+
+    public function getTranslator(): TranslatorStub
+    {
+        return new TranslatorStub();
+    }
 
     public function __construct()
     {
+        $this->shop = new Shop();
         $this->cookie = new Cookie();
         $this->language = new Language();
         $this->link = new Link();
@@ -224,6 +348,8 @@ class Module
     public bool $bootstrap = false;
     public string $displayName = '';
     public string $description = '';
+
+    public array $tabs = [];
 
     /** @var array<int, string> hooks registered via registerHook(), for assertions */
     public array $registeredHooks = [];
@@ -267,6 +393,16 @@ class Module
         $this->unregisteredHooks[] = $hookName;
 
         return true;
+    }
+
+    public function displayConfirmation(string $message): string
+    {
+        return '<confirmation>' . $message . '</confirmation>';
+    }
+
+    public function displayError(string $message): string
+    {
+        return '<error>' . $message . '</error>';
     }
 
     public function fetch(string $template): string

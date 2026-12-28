@@ -78,6 +78,34 @@
         <source>Your message is too long (maximum 5000 characters).</source>
         <target>Ihre Nachricht ist zu lang (höchstens 5000 Zeichen).</target>
       </trans-unit>
+      <trans-unit id="6ad300c073394d07d69b438bb6203fa2">
+        <source>Your cancellation could not be submitted. Please try again later or contact us directly.</source>
+        <target>Ihr Widerruf konnte nicht übermittelt werden. Bitte versuchen Sie es später erneut oder wenden Sie sich direkt an uns.</target>
+      </trans-unit>
+      <trans-unit id="042a99457f2fb91875798fcc0586a64a">
+        <source>Contact us:</source>
+        <target>So erreichen Sie uns:</target>
+      </trans-unit>
+      <trans-unit id="c661cf76442d8d2cb318d560285a2a57">
+        <source>Contact form</source>
+        <target>Kontaktformular</target>
+      </trans-unit>
+      <trans-unit id="c487c6396e733c359ab0a97726830e85">
+        <source>Cancellation received</source>
+        <target>Widerruf eingegangen</target>
+      </trans-unit>
+      <trans-unit id="f123af745b02ede40e3b7e0d6923472f">
+        <source>Your cancellation has been received, but we could not deliver the confirmation e-mail.</source>
+        <target>Ihr Widerruf ist bei uns eingegangen, die Bestätigung per E-Mail konnte jedoch nicht zugestellt werden.</target>
+      </trans-unit>
+      <trans-unit id="9d623eb930e7fea0e6aef3724179b7c4">
+        <source>Time of receipt:</source>
+        <target>Eingangszeit:</target>
+      </trans-unit>
+      <trans-unit id="488c452aea2a91de37e55deadbe3b860">
+        <source>Please note this time or take a screenshot of this page.</source>
+        <target>Bitte notieren Sie sich diese Zeit oder machen Sie ein Bildschirmfoto dieser Seite.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

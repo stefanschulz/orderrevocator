@@ -18,6 +18,118 @@
         <source>Statutory Cancellation Button</source>
         <target>Gesetzlicher Widerrufs-Button (§ 356a BGB)</target>
       </trans-unit>
+      <trans-unit id="aff5b9a9505bb18a17b8dcf78c76f8cd">
+        <source>Revocations</source>
+        <target>Widerrufe</target>
+      </trans-unit>
+      <trans-unit id="f38f5974cdc23279ffe6d203641a8bdf">
+        <source>Settings updated.</source>
+        <target>Einstellungen gespeichert.</target>
+      </trans-unit>
+      <trans-unit id="63007ee451c0eecd11334f4e910b9847">
+        <source>Please, enter a number of months, at least 1.</source>
+        <target>Bitte eine Anzahl von Monaten eingeben, mindestens 1.</target>
+      </trans-unit>
+      <trans-unit id="0b8ed8976a700cb609df131aa25e61f6">
+        <source>Stored revocations</source>
+        <target>Gespeicherte Widerrufe</target>
+      </trans-unit>
+      <trans-unit id="5acdae716841b490a0d5cf383ac485fb">
+        <source>Delete after (months)</source>
+        <target>Löschen nach (Monaten)</target>
+      </trans-unit>
+      <trans-unit id="df850a5d0fd6a98286cf060cba3cef45">
+        <source>Older revocations are deleted when the next one is submitted or the list is opened.</source>
+        <target>Ältere Widerrufe werden gelöscht, sobald der nächste Widerruf eingeht oder die Liste geöffnet wird.</target>
+      </trans-unit>
+      <trans-unit id="c9cc8cce247e49bae79f15173ce97354">
+        <source>Save</source>
+        <target>Speichern</target>
+      </trans-unit>
+      <trans-unit id="6aba76bfca2b40f302e57dc456f77ea6">
+        <source>Show revocations</source>
+        <target>Widerrufe anzeigen</target>
+      </trans-unit>
+      <trans-unit id="3c8d5a29d8493af7344222d7767eb978">
+        <source>Not sent</source>
+        <target>Nicht gesendet</target>
+      </trans-unit>
+      <trans-unit id="7f8c0283f16925caed8e632086b81b9c">
+        <source>Sent</source>
+        <target>Gesendet</target>
+      </trans-unit>
+      <trans-unit id="d7c8c85bf79bbe1b7188497c32c3b0ca">
+        <source>Failed</source>
+        <target>Gescheitert</target>
+      </trans-unit>
+      <trans-unit id="ac5bb077c33753116b5e91ff1766e7bc">
+        <source>Received</source>
+        <target>Eingegangen</target>
+      </trans-unit>
+      <trans-unit id="5d4710f9a8250b13164a82c94d5b00d1">
+        <source>Order reference</source>
+        <target>Bestellnummer</target>
+      </trans-unit>
+      <trans-unit id="1e884e3078d9978e216a027ecd57fb34">
+        <source>E-mail</source>
+        <target>E-Mail</target>
+      </trans-unit>
+      <trans-unit id="49ee3087348e8d44e1feda1917443987">
+        <source>Name</source>
+        <target>Name</target>
+      </trans-unit>
+      <trans-unit id="4c2a8fe7eaf24721cc7a9f0175115bd4">
+        <source>Message</source>
+        <target>Nachricht</target>
+      </trans-unit>
+      <trans-unit id="9b72cdf33291eedfce1be74f0e8b06f4">
+        <source>Merchant mail</source>
+        <target>Händlermail</target>
+      </trans-unit>
+      <trans-unit id="f4d1ea475eaa85102e2b4e6d95da84bd">
+        <source>Confirmation</source>
+        <target>Eingangsbestätigung</target>
+      </trans-unit>
+      <trans-unit id="59a05b616b4c7520c489cf816cc4875d">
+        <source>The e-mail has been sent.</source>
+        <target>Die E-Mail wurde gesendet.</target>
+      </trans-unit>
+      <trans-unit id="68700a97e6827f43e937bd7d71ac1258">
+        <source>The e-mail could not be sent. Please check the e-mail settings of the shop.</source>
+        <target>Die E-Mail konnte nicht gesendet werden. Bitte prüfen Sie die E-Mail-Einstellungen des Shops.</target>
+      </trans-unit>
+      <trans-unit id="eb3e7cd53e6cd758c265737852a7f1ed">
+        <source>Resend merchant mail</source>
+        <target>Händlermail erneut senden</target>
+      </trans-unit>
+      <trans-unit id="8687928b6d9c0d32277c1a3f8670823e">
+        <source>Resend confirmation</source>
+        <target>Bestätigung erneut senden</target>
+      </trans-unit>
+      <trans-unit id="f2a6c498fb90ee345d997f888fce3b18">
+        <source>Delete</source>
+        <target>Löschen</target>
+      </trans-unit>
+      <trans-unit id="a30e78058a0993d5320e642e5bfde9a4">
+        <source>Delete this revocation permanently?</source>
+        <target>Diesen Widerruf endgültig löschen?</target>
+      </trans-unit>
+      <trans-unit id="05ef14a23ee782e8dd1956434eba60c4">
+        <source>This revocation no longer exists.</source>
+        <target>Dieser Widerruf existiert nicht mehr.</target>
+      </trans-unit>
+      <trans-unit id="a9afb8868ed93f0764b76237e71dea32">
+        <source>You do not have permission to do this.</source>
+        <target>Dafür fehlt Ihnen die Berechtigung.</target>
+      </trans-unit>
+      <trans-unit id="2c64c922cb563cd233a59e815ef417bd">
+        <source>Delete ALL stored revocations permanently?</source>
+        <target>ALLE gespeicherten Widerrufe endgültig löschen?</target>
+      </trans-unit>
+      <trans-unit id="0450d266974d92724ff4bacc3a51952e">
+        <source>Delete all</source>
+        <target>Alle löschen</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

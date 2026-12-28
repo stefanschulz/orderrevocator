@@ -16,7 +16,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring,intl,zip
+          extensions: mbstring,intl,zip,pdo_sqlite
           tools: composer, phing
 
       - name: Check that the tag matches the declared versions
@@ -48,7 +48,9 @@ jobs:
         run: |
           zip="orderrevocator-$GITHUB_REF_NAME.zip"
           list=$(unzip -Z1 "$zip")
-          for f in orderrevocator.php logo.png vendor/autoload.php controllers/front/form.php; do
+          for f in orderrevocator.php logo.png vendor/autoload.php controllers/front/form.php \
+            controllers/admin/AdminOrderRevocatorRequestsController.php upgrade/upgrade-1.3.0.php \
+            src/Repository/RevocationRepository.php src/Service/RevocationMailer.php src/Install/Installer.php; do
             grep -qx "orderrevocator/$f" <<< "$list" || { echo "missing: $f"; exit 1; }
           done
           if grep -E '^orderrevocator/(tests/.+|phpunit\.xml|\.phpunit|\.php-cs-fixer|coverage\.xml|vendor/phpunit/|vendor/bin/.+)' <<< "$list"; then

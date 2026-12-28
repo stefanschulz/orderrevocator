@@ -22,6 +22,8 @@
 declare(strict_types=1);
 
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
+use PrestaShop\Module\OrderRevocator\Install\Installer;
+use PrestaShop\Module\OrderRevocator\Repository\RevocationRepository;
 
 require_once __DIR__ . '/vendor/autoload.php';
 
@@ -43,6 +45,7 @@ class OrderRevocator extends Module
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '9.0.0', 'max' => '9.9.9'];
         $this->bootstrap = true;
+        $this->tabs = [(new Installer())->tabDefinition()];
 
         parent::__construct();
 
@@ -54,14 +57,75 @@ class OrderRevocator extends Module
     {
         return parent::install()
             && $this->registerHook('displayFooter')
-            && $this->registerHook('displayHeader');
+            && $this->registerHook('displayHeader')
+            && (new Installer())->installStorage();
     }
 
+    /**
+     * The stored revocations and the retention period are deliberately kept:
+     * "reset" uninstalls first and must not destroy received declarations.
+     */
     public function uninstall(): bool
     {
         return parent::uninstall()
             && $this->unregisterHook('displayFooter')
             && $this->unregisterHook('displayHeader');
+    }
+
+    /**
+     * Configuration page: how long received revocations are kept.
+     */
+    public function getContent(): string
+    {
+        $output = '';
+
+        if (Tools::isSubmit('submit_orderrevocator_settings')) {
+            $months = Tools::getValue(RevocationRepository::RETENTION_CONFIG);
+            $months = is_string($months) ? trim($months) : '';
+
+            if (ctype_digit($months)
+                && (int) $months >= RevocationRepository::RETENTION_MIN_MONTHS
+                && (int) $months <= RevocationRepository::RETENTION_MAX_MONTHS
+            ) {
+                Configuration::updateGlobalValue(RevocationRepository::RETENTION_CONFIG, (int) $months);
+                $output .= $this->displayConfirmation($this->trans('Settings updated.', [], Definitions::TRANS_ADMIN));
+            } else {
+                $output .= $this->displayError($this->trans('Please, enter a number of months, at least 1.', [], Definitions::TRANS_ADMIN));
+            }
+        }
+
+        return $output . $this->renderSettingsForm();
+    }
+
+    private function renderSettingsForm(): string
+    {
+        $helper = new HelperForm();
+        $helper->module = $this;
+        $helper->submit_action = 'submit_orderrevocator_settings';
+        $helper->currentIndex = $this->context->link->getAdminLink('AdminModules', false) . '&configure=' . $this->name;
+        $helper->token = Tools::getAdminTokenLite('AdminModules');
+        $helper->default_form_language = (int) $this->context->language->id;
+        $helper->fields_value[RevocationRepository::RETENTION_CONFIG] = (new RevocationRepository())->retentionMonths();
+
+        return $helper->generateForm([[
+            'form' => [
+                'legend' => ['title' => $this->trans('Stored revocations', [], Definitions::TRANS_ADMIN)],
+                'input' => [[
+                    'type' => 'text',
+                    'name' => RevocationRepository::RETENTION_CONFIG,
+                    'label' => $this->trans('Delete after (months)', [], Definitions::TRANS_ADMIN),
+                    'desc' => $this->trans('Older revocations are deleted when the next one is submitted or the list is opened.', [], Definitions::TRANS_ADMIN),
+                    'class' => 'fixed-width-sm',
+                    'required' => true,
+                ]],
+                'submit' => ['title' => $this->trans('Save', [], Definitions::TRANS_ADMIN)],
+                'buttons' => [[
+                    'href' => $this->context->link->getAdminLink(Installer::TAB_CLASS),
+                    'title' => $this->trans('Show revocations', [], Definitions::TRANS_ADMIN),
+                    'icon' => 'process-icon-preview',
+                ]],
+            ],
+        ]]);
     }
 
     /**

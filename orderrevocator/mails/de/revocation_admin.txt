@@ -1,6 +1,6 @@
 Hallo Admin,
 
-über das Online-Formular ist ein neuer Bestellwiderruf eingegangen. Der Kunde hat bereits eine automatische Eingangsbestätigung erhalten.
+über das Online-Formular ist ein neuer Bestellwiderruf eingegangen. Ob die Eingangsbestätigung an den Kunden verschickt wurde, steht in der Widerrufsliste im Backoffice.
 
 Details zum Widerruf:
 ==================================================

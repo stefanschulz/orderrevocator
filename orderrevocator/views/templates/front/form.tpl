@@ -22,12 +22,33 @@
 {block name='page_content'}
     <section id="content" class="page-content card card-block">
 
-        {if $success}
+        {capture name='orderrevocator_contact'}
+            <p class="orderrevocator-contact">
+                {l s='Contact us:' d='Modules.Orderrevocator.Shop'}
+                <a href="mailto:{$contact_email|escape:'html':'UTF-8'}">{$contact_email|escape:'html':'UTF-8'}</a>
+                &middot;
+                <a href="{$contact_url|escape:'html':'UTF-8'}">{l s='Contact form' d='Modules.Orderrevocator.Shop'}</a>
+            </p>
+        {/capture}
+
+        {if $unconfirmed_since}
+            <div class="alert alert-warning orderrevocator-unconfirmed" role="alert">
+                <h3>{l s='Cancellation received' d='Modules.Orderrevocator.Shop'}</h3>
+                <p>{l s='Your cancellation has been received, but we could not deliver the confirmation e-mail.' d='Modules.Orderrevocator.Shop'}</p>
+                <p>{l s='Time of receipt:' d='Modules.Orderrevocator.Shop'} <strong>{$unconfirmed_since|escape:'html':'UTF-8'}</strong></p>
+                <p>{l s='Please note this time or take a screenshot of this page.' d='Modules.Orderrevocator.Shop'}</p>
+                {$smarty.capture.orderrevocator_contact nofilter}
+            </div>
+        {elseif $success}
             <div class="alert alert-success" role="alert">
                 <h3>{l s='Cancellation successfully submitted' d='Modules.Orderrevocator.Shop'}</h3>
                 <p>{l s='Your cancellation has been received. We have sent a confirmation with all details and the exact time of receipt.' d='Modules.Orderrevocator.Shop'}</p>
             </div>
         {else}
+            {if $offer_contact}
+                <div class="alert alert-info">{$smarty.capture.orderrevocator_contact nofilter}</div>
+            {/if}
+
             <h2>{l s='Revoke order' d='Modules.Orderrevocator.Shop'}</h2>
             <p>{l s='You can use this form to quickly and easily revoke your order.' d='Modules.Orderrevocator.Shop'}</p>
             <form action="{$action_url}" method="post">

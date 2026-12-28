@@ -21,6 +21,8 @@
  */
 
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
+use PrestaShop\Module\OrderRevocator\Repository\RevocationRepository;
+use PrestaShop\Module\OrderRevocator\Service\RevocationMailer;
 use PrestaShopBundle\Translation\DomainNormalizer;
 
 /**
@@ -35,6 +37,12 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         'customer_email' => '',
         'message' => '',
     ];
+
+    /** @var string|null receipt time of a revocation whose confirmation mail failed */
+    private $unconfirmedSince;
+
+    /** @var bool show the shop's contact details next to the errors */
+    private $offerContact = false;
 
     /**
      * @throws PrestaShopException
@@ -64,6 +72,10 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             ],
             'success' => (bool) Tools::getValue('success'),
             'token' => Tools::getToken(false),
+            'unconfirmed_since' => $this->unconfirmedSince,
+            'offer_contact' => $this->offerContact,
+            'contact_email' => (string) Configuration::get('PS_SHOP_EMAIL'),
+            'contact_url' => $this->context->link->getPageLink('contact', true),
         ]);
 
         $this->setTemplate('module:' . Definitions::MODULE_NAME . '/views/templates/front/form.tpl');
@@ -81,6 +93,9 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         if (!empty(Tools::getValue('website_hp'))) {
             Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
         }
+
+        // there is no scheduler in PrestaShop, so every submission cleans up
+        (new RevocationRepository())->purgeExpired();
 
         // bot protection, reject submissions that arrive faster than a human could fill the form
         $renderedAt = (int) $this->context->cookie->orderrevocator_rendered_at;
@@ -133,15 +148,74 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             return;
         }
 
-        // all is fine, send the mails
-        $this->sendMails($customerName, $orderReference, $customerEmail, $message);
+        $this->acceptRevocation($customerName, $orderReference, $customerEmail, $message);
+    }
+
+    /**
+     * What is stored has been received. The mails are reported to the customer
+     * only as far as they really went out.
+     */
+    private function acceptRevocation(string $customerName, string $orderReference, string $customerEmail, string $message): void
+    {
+        $receivedAt = date('Y-m-d H:i:s');
+        $repository = new RevocationRepository();
+        $id = $repository->add($this->revocation($customerName, $orderReference, $customerEmail, $message, $receivedAt));
+
+        if ($id > 0) {
+            $sent = $this->sendMails($customerName, $orderReference, $customerEmail, $message, $receivedAt);
+            $repository->setMailStatus($id, $sent['merchant'], $sent['customer']);
+
+            if (!$sent['merchant'] || !$sent['customer']) {
+                $this->log('orderrevocator: a mail for revocation #' . $id . ' could not be sent', $id);
+            }
+        } else {
+            // without a record the merchant only learns of it by mail: try that one first
+            $sent = $this->sendMails($customerName, $orderReference, $customerEmail, $message, $receivedAt, true);
+            $this->log('orderrevocator: a revocation could not be stored');
+
+            if (!$sent['merchant']) {
+                $this->errors[] = $this->trans('Your cancellation could not be submitted. Please try again later or contact us directly.', [], Definitions::TRANS_SHOP);
+                $this->offerContact = true;
+
+                return;
+            }
+        }
 
         // start the cooldown for this visitor
         $this->context->cookie->orderrevocator_last_submit_at = time();
         $this->context->cookie->write();
 
+        if (!$sent['customer']) {
+            // no redirect: this message must not be reachable by a link
+            $this->unconfirmedSince = $receivedAt;
+
+            return;
+        }
+
         // redirect, avoid page refresh duplicate submits
         Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
+    }
+
+    /**
+     * @return array<string, mixed> the columns of a stored revocation
+     */
+    private function revocation(string $customerName, string $orderReference, string $customerEmail, string $message, string $receivedAt): array
+    {
+        return [
+            'id_shop' => (int) $this->context->shop->id,
+            'id_lang' => (int) $this->context->language->id,
+            'customer_name' => $customerName,
+            'customer_email' => $customerEmail,
+            'order_reference' => $orderReference,
+            'message' => $message,
+            'date_add' => $receivedAt,
+        ];
+    }
+
+    private function log(string $message, ?int $id = null): void
+    {
+        // no customer data in the log, only the ID of the record
+        PrestaShopLogger::addLog($message, 3, null, 'OrderRevocator', $id, true);
     }
 
     /**
@@ -166,59 +240,26 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     }
 
     /**
-     * Send mails to customer and admin.
+     * Send mails to customer and merchant, independently of each other.
      *
-     * @param string $customerName
-     * @param string $orderReference
-     * @param string $customerEmail
-     * @param string $message
+     * @param string|null $receivedAt when the revocation came in, now by default
+     * @param bool $merchantFirst send the confirmation only if the merchant mail went out
      *
-     * @return void
+     * @return array{merchant: bool, customer: bool} which of the two mails were sent
      */
-    public function sendMails(string $customerName, string $orderReference, string $customerEmail, string $message): void
+    public function sendMails(string $customerName, string $orderReference, string $customerEmail, string $message, ?string $receivedAt = null, bool $merchantFirst = false): array
     {
-        // prepare e-mails
-        $timestamp = date('Y-m-d H:i:s');
-        $mailVars = [
-            '{customer_name}' => htmlspecialchars($customerName),
-            '{customer_email}' => htmlspecialchars($customerEmail),
-            '{order_reference}' => htmlspecialchars($orderReference),
-            '{message}' => nl2br(htmlspecialchars($message)),
-            '{timestamp}' => $timestamp,
-        ];
+        $revocation = $this->revocation($customerName, $orderReference, $customerEmail, $message, $receivedAt ?? date('Y-m-d H:i:s'));
+        $mailer = new RevocationMailer($this->context->getTranslator());
 
-        // customer confirmation
-        Mail::Send(
-            (int) $this->context->language->id,
-            'revocation_customer',
-            $this->trans('Confirmation of your cancellation request', [], Definitions::TRANS_ADMIN),
-            $mailVars,
-            $customerEmail,
-            $customerName,
-            null,
-            null,
-            null,
-            null,
-            _PS_MODULE_DIR_ . Definitions::MODULE_NAME . '/mails/',
-            true
-        );
+        if ($merchantFirst) {
+            $merchant = $mailer->sendToMerchant($revocation);
 
-        // shop admin notification
-        $shopEmail = (string) Configuration::get('PS_SHOP_EMAIL');
-        $shopName = (string) Configuration::get('PS_SHOP_NAME');
-        Mail::Send(
-            (int) $this->context->language->id,
-            'revocation_admin',
-            $this->trans('New cancellation request received: ', [], Definitions::TRANS_ADMIN) . $orderReference,
-            $mailVars,
-            $shopEmail,
-            $shopName,
-            null,
-            null,
-            null,
-            null,
-            _PS_MODULE_DIR_ . Definitions::MODULE_NAME . '/mails/',
-            true
-        );
+            return ['merchant' => $merchant, 'customer' => $merchant && $mailer->sendToCustomer($revocation)];
+        }
+
+        $customer = $mailer->sendToCustomer($revocation);
+
+        return ['merchant' => $mailer->sendToMerchant($revocation), 'customer' => $customer];
     }
 }

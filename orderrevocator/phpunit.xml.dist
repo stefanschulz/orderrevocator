@@ -19,6 +19,7 @@
         <include>
             <directory>src</directory>
             <directory>controllers</directory>
+            <directory>upgrade</directory>
             <file>orderrevocator.php</file>
         </include>
         <exclude>
@@ -27,6 +28,11 @@
             <file>src/Entity/index.php</file>
             <file>controllers/index.php</file>
             <file>controllers/front/index.php</file>
+            <file>controllers/admin/index.php</file>
+            <file>src/Repository/index.php</file>
+            <file>src/Service/index.php</file>
+            <file>src/Install/index.php</file>
+            <file>upgrade/index.php</file>
         </exclude>
     </source>
 </phpunit>

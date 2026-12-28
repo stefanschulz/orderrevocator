@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
+use PrestaShop\Module\OrderRevocator\Repository\RevocationRepository;
 
 class OrderRevocatorFormControllerTest extends TestCase
 {
@@ -12,7 +13,11 @@ class OrderRevocatorFormControllerTest extends TestCase
         $_POST = [];
         $_GET = [];
         Mail::reset();
+        Db::reset();
+        (new RevocationRepository())->createTable();
+        PrestaShopLogger::$log = [];
         Configuration::$values = [
+            'PS_MAIL_METHOD' => '2',
             'PS_SHOP_EMAIL' => 'shop@example.com',
             'PS_SHOP_NAME' => 'Example Shop',
         ];
@@ -300,6 +305,181 @@ class OrderRevocatorFormControllerTest extends TestCase
 
         // The cooldown must be armed so a rapid second submission gets blocked.
         $this->assertGreaterThan(0, (int) $controller->context->cookie->orderrevocator_last_submit_at);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function records(): array
+    {
+        return Db::getInstance()->executeS('SELECT * FROM ps_orderrevocator_request ORDER BY id_orderrevocator_request');
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array{0: OrderRevocatorFormModuleFrontController, 1: string|null} the controller and the redirect URL, null if the page was rendered
+     */
+    private function submit(array $overrides = []): array
+    {
+        $controller = $this->newController();
+        $this->markFormAsRenderedInThePast($controller);
+        $_POST = $this->validPayload($overrides);
+
+        try {
+            $controller->initContent();
+        } catch (RedirectException $e) {
+            return [$controller, $e->getUrl()];
+        }
+
+        return [$controller, null];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function assigned(OrderRevocatorFormModuleFrontController $controller): array
+    {
+        return $controller->context->smarty->assigned;
+    }
+
+    public function testStoredAndSentRedirectsToSuccess(): void
+    {
+        [, $url] = $this->submit(['message' => "He said \"<b>no</b>\" & left\nline two", 'customer_name' => "O'Brien"]);
+
+        $this->assertStringContainsString('success=1', (string) $url);
+        [$record] = $this->records();
+        // stored as typed, escaping happens wherever it is shown
+        $this->assertSame("He said \"<b>no</b>\" & left\nline two", $record['message']);
+        $this->assertSame("O'Brien", $record['customer_name']);
+        $this->assertSame('ORD12345', $record['order_reference']);
+        $this->assertEquals(RevocationRepository::MAIL_SENT, $record['merchant_mail_status']);
+        $this->assertEquals(RevocationRepository::MAIL_SENT, $record['customer_mail_status']);
+        $this->assertContainsOnly('bool', array_column(Mail::$log, 'die'));
+        $this->assertNotContains(true, array_column(Mail::$log, 'die'), 'A failed mail must never end the request.');
+    }
+
+    public function testStoredWithFailedMerchantMailStillConfirmsToTheCustomer(): void
+    {
+        Mail::$results['revocation_admin'] = false;
+
+        [, $url] = $this->submit();
+
+        $this->assertStringContainsString('success=1', (string) $url);
+        [$record] = $this->records();
+        $this->assertEquals(RevocationRepository::MAIL_FAILED, $record['merchant_mail_status']);
+        $this->assertEquals(RevocationRepository::MAIL_SENT, $record['customer_mail_status']);
+        $this->assertCount(1, PrestaShopLogger::$log);
+        $this->assertSame(1, PrestaShopLogger::$log[0]['objectId']);
+        $this->assertStringNotContainsString('max@example.com', PrestaShopLogger::$log[0]['message']);
+        $this->assertStringNotContainsString('Mustermann', PrestaShopLogger::$log[0]['message']);
+    }
+
+    public function testStoredWithFailedConfirmationDoesNotPromiseAMail(): void
+    {
+        Mail::$results['revocation_customer'] = false;
+
+        [$controller, $url] = $this->submit();
+
+        $this->assertNull($url, 'There must be no redirect to the success message.');
+        $this->assertEmpty($controller->errors);
+        [$record] = $this->records();
+        $this->assertEquals(RevocationRepository::MAIL_SENT, $record['merchant_mail_status']);
+        $this->assertEquals(RevocationRepository::MAIL_FAILED, $record['customer_mail_status']);
+        $assigned = $this->assigned($controller);
+        $this->assertSame($record['date_add'], $assigned['unconfirmed_since']);
+        $this->assertFalse($assigned['success']);
+        $this->assertSame('shop@example.com', $assigned['contact_email']);
+        $this->assertSame('https://shop.test/contact', $assigned['contact_url']);
+    }
+
+    public function testNotStoredButBothMailsSentRedirectsToSuccess(): void
+    {
+        Db::$failing = ['insert'];
+
+        [, $url] = $this->submit();
+
+        $this->assertStringContainsString('success=1', (string) $url);
+        $this->assertSame(['revocation_admin', 'revocation_customer'], array_column(Mail::$log, 'template'));
+        $this->assertStringContainsString('could not be stored', PrestaShopLogger::$log[0]['message']);
+    }
+
+    public function testNotStoredWithFailedConfirmationDoesNotPromiseAMail(): void
+    {
+        Db::$failing = ['insert'];
+        Mail::$results['revocation_customer'] = false;
+
+        [$controller, $url] = $this->submit();
+
+        $this->assertNull($url);
+        $this->assertNotNull($this->assigned($controller)['unconfirmed_since']);
+    }
+
+    public function testNeitherStoredNorSentKeepsTheInputAndSaysSo(): void
+    {
+        Db::$failing = ['insert'];
+        Mail::$results['revocation_admin'] = false;
+
+        [$controller, $url] = $this->submit();
+
+        $this->assertNull($url);
+        $this->assertSame(['revocation_admin'], array_column(Mail::$log, 'template'), 'No confirmation for something that did not arrive.');
+        $this->assertSame(['Your cancellation could not be submitted. Please try again later or contact us directly.'], $controller->errors);
+        $assigned = $this->assigned($controller);
+        $this->assertTrue($assigned['offer_contact']);
+        $this->assertNull($assigned['unconfirmed_since']);
+        $this->assertSame('ORD12345', $assigned['form_values']['order_reference']);
+        $this->assertNull($controller->context->cookie->orderrevocator_last_submit_at, 'A lost revocation must not lock the visitor out.');
+    }
+
+    public function testDatabaseExceptionInDebugModeCountsAsNotStored(): void
+    {
+        Db::$failing = ['insert', 'delete'];
+        Db::$throwOnFailure = true;
+
+        [, $url] = $this->submit();
+
+        $this->assertStringContainsString('success=1', (string) $url);
+        $this->assertCount(2, Mail::$log);
+    }
+
+    public function testDisabledMailCountsAsNotSent(): void
+    {
+        Configuration::$values['PS_MAIL_METHOD'] = (string) Mail::METHOD_DISABLE;
+
+        [$controller, $url] = $this->submit();
+
+        $this->assertNull($url);
+        $this->assertEmpty(Mail::$log, 'Mail::Send() would report success, so it must not be asked.');
+        [$record] = $this->records();
+        $this->assertEquals(RevocationRepository::MAIL_FAILED, $record['merchant_mail_status']);
+        $this->assertEquals(RevocationRepository::MAIL_FAILED, $record['customer_mail_status']);
+        $this->assertNotNull($this->assigned($controller)['unconfirmed_since']);
+    }
+
+    public function testExceptionFromTheMailerCountsAsNotSent(): void
+    {
+        Mail::$results['revocation_customer'] = new RuntimeException('address rejected');
+
+        [$controller, $url] = $this->submit();
+
+        $this->assertNull($url);
+        $this->assertEquals(RevocationRepository::MAIL_FAILED, $this->records()[0]['customer_mail_status']);
+    }
+
+    public function testEverySubmissionDeletesExpiredRecords(): void
+    {
+        $repository = new RevocationRepository();
+        $old = [
+            'id_shop' => 1, 'id_lang' => 1, 'customer_name' => 'Old', 'customer_email' => 'old@example.com',
+            'order_reference' => 'OLD', 'message' => '', 'date_add' => date('Y-m-d H:i:s', strtotime('-13 months')),
+        ];
+        $repository->add($old);
+        $repository->add(array_merge($old, ['order_reference' => 'YOUNG', 'date_add' => date('Y-m-d H:i:s', strtotime('-11 months'))]));
+
+        $this->submit();
+
+        $this->assertSame(['YOUNG', 'ORD12345'], array_column($this->records(), 'order_reference'));
     }
 
     public function testMailVariablesAreConsistentlyEscaped(): void

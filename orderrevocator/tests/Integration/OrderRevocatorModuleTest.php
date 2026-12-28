@@ -4,9 +4,50 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
+use PrestaShop\Module\OrderRevocator\Repository\RevocationRepository;
 
 class OrderRevocatorModuleTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $_GET = [];
+        $_POST = [];
+        Db::reset();
+        Configuration::$values = [];
+        HelperForm::$rendered = null;
+    }
+
+    public function testConfigurationPageShowsTheRetentionPeriod(): void
+    {
+        $html = (new OrderRevocator())->getContent();
+
+        $this->assertSame('<form></form>', $html);
+        $this->assertSame(12, HelperForm::$rendered['values'][RevocationRepository::RETENTION_CONFIG]);
+    }
+
+    public function testConfigurationPageSavesAValidRetentionPeriod(): void
+    {
+        $_POST = ['submit_orderrevocator_settings' => '1', RevocationRepository::RETENTION_CONFIG => ' 24 '];
+
+        $html = (new OrderRevocator())->getContent();
+
+        $this->assertStringContainsString('<confirmation>', $html);
+        $this->assertSame('24', Configuration::$values[RevocationRepository::RETENTION_CONFIG]);
+        $this->assertSame(24, HelperForm::$rendered['values'][RevocationRepository::RETENTION_CONFIG]);
+    }
+
+    public function testConfigurationPageRejectsLessThanOneMonthAndNonNumbers(): void
+    {
+        foreach (['0', '-1', '1.5', 'abc', '', '999999', ['1']] as $value) {
+            $_POST = ['submit_orderrevocator_settings' => '1', RevocationRepository::RETENTION_CONFIG => $value];
+
+            $html = (new OrderRevocator())->getContent();
+
+            $this->assertStringContainsString('<error>', $html, var_export($value, true));
+            $this->assertArrayNotHasKey(RevocationRepository::RETENTION_CONFIG, Configuration::$values);
+        }
+    }
+
     public function testConstructorSetsModuleMetadata(): void
     {
         $module = new OrderRevocator();
