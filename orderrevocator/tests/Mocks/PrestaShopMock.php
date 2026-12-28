@@ -307,6 +307,17 @@ class SmartyStub
     }
 }
 
+class Meta
+{
+    /** @var array<string, array{title: string}> the entries under "SEO & URLs" */
+    public static array $pages = [];
+
+    public static function getMetaByPage($page, $idLang)
+    {
+        return self::$pages[$page] ?? false;
+    }
+}
+
 class ControllerStub
 {
     /** @var array<int, array{id: string, path: string, params: array}> */
@@ -436,6 +447,27 @@ class ModuleFrontController extends Module
     public function initContent(): void
     {
         // no-op stand-in for the real parent controller's heavy lifting
+    }
+
+    public function getPageName()
+    {
+        return 'module-orderrevocator-form';
+    }
+
+    /** As in PrestaShop: without an own SEO entry the meta title is the shop name. */
+    public function getTemplateVarPage()
+    {
+        return ['title' => '', 'meta' => ['title' => Meta::$pages[$this->getPageName()]['title'] ?? 'Example Shop']];
+    }
+
+    public function getBreadcrumb()
+    {
+        return $this->getBreadcrumbLinks();
+    }
+
+    protected function getBreadcrumbLinks()
+    {
+        return ['links' => [['title' => 'Home', 'url' => '/']]];
     }
 
     public function setTemplate(string $template): void

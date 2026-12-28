@@ -19,8 +19,13 @@
  *}
 {extends file='page.tpl'}
 
+{block name='page_title'}
+    {l s='Revoke order' d='Modules.Orderrevocator.Shop'}
+{/block}
+
 {block name='page_content'}
-    <section id="content" class="page-content card card-block">
+    {* no ID here: page.tpl of the theme already provides id="content" *}
+    <div class="page-content card card-block">
 
         {capture name='orderrevocator_contact'}
             <p class="orderrevocator-contact">
@@ -49,7 +54,6 @@
                 <div class="alert alert-info">{$smarty.capture.orderrevocator_contact nofilter}</div>
             {/if}
 
-            <h2>{l s='Revoke order' d='Modules.Orderrevocator.Shop'}</h2>
             <p>{l s='You can use this form to quickly and easily revoke your order.' d='Modules.Orderrevocator.Shop'}</p>
             <form action="{$action_url}" method="post">
                 {* CSRF Security Token *}
@@ -110,5 +114,5 @@
                 </footer>
             </form>
         {/if}
-    </section>
+    </div>
 {/block}

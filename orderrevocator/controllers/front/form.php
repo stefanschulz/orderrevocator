@@ -85,6 +85,42 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         $this->setTemplate('module:' . Definitions::MODULE_NAME . '/views/templates/front/form.tpl');
     }
 
+    /**
+     * @return array<string, mixed> the page variables of the theme, with a title of our own
+     */
+    public function getTemplateVarPage()
+    {
+        $page = parent::getTemplateVarPage();
+        $page['title'] = $this->pageTitle();
+
+        // a title the merchant has set under "SEO & URLs" stays
+        $custom = Meta::getMetaByPage($this->getPageName(), $this->context->language->id);
+        if (empty($custom['title'])) {
+            $page['meta']['title'] = $this->pageTitle();
+        }
+
+        return $page;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getBreadcrumbLinks()
+    {
+        $breadcrumb = parent::getBreadcrumbLinks();
+        $breadcrumb['links'][] = [
+            'title' => $this->pageTitle(),
+            'url' => $this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form'),
+        ];
+
+        return $breadcrumb;
+    }
+
+    private function pageTitle(): string
+    {
+        return $this->trans('Revoke order', [], Definitions::TRANS_SHOP);
+    }
+
     protected function handleRevocationSubmit(): void
     {
         $input = [];

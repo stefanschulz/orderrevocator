@@ -13,6 +13,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $_POST = [];
         $_GET = [];
         $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+        Meta::$pages = [];
         Mail::reset();
         Db::reset();
         (new RevocationRepository())->createTable();
@@ -805,6 +806,46 @@ class OrderRevocatorFormControllerTest extends TestCase
                 $this->assertDoesNotMatchRegularExpression('/\{(customer_name|customer_email|order_reference|message)\}/', $content, $template);
             }
         }
+    }
+
+    public function testPageHasATitleAndABreadcrumb(): void
+    {
+        $controller = $this->newController();
+
+        $page = $controller->getTemplateVarPage();
+        $links = $controller->getBreadcrumb()['links'];
+
+        $this->assertSame('Revoke order', $page['title']);
+        $this->assertSame('Revoke order', $page['meta']['title']);
+        $this->assertSame(['Home', 'Revoke order'], array_column($links, 'title'));
+        $this->assertStringContainsString('form', $links[1]['url']);
+        $this->assertTranslatedWithDomain($controller, 'Revoke order', Definitions::TRANS_SHOP);
+    }
+
+    public function testAMetaTitleSetByTheMerchantStays(): void
+    {
+        Meta::$pages = ['module-orderrevocator-form' => ['title' => 'Cancel your order | Example']];
+
+        $page = $this->newController()->getTemplateVarPage();
+
+        $this->assertSame('Cancel your order | Example', $page['meta']['title']);
+        $this->assertSame('Revoke order', $page['title']);
+    }
+
+    /**
+     * page.tpl of the theme prints the h1 and the element with id="content".
+     */
+    public function testTemplateFillsTheHeadingAndAddsNoSecondContentId(): void
+    {
+        $template = file_get_contents(__DIR__ . '/../../views/templates/front/form.tpl');
+
+        $this->assertMatchesRegularExpression("/\{block name='page_title'\}\s*\{l s='Revoke order' d='Modules\.Orderrevocator\.Shop'\}\s*\{\/block\}/", $template);
+        $this->assertStringNotContainsString('<h1', $template);
+        $this->assertStringNotContainsString('<h2', $template);
+        $this->assertDoesNotMatchRegularExpression('/<\w+[^>]*\sid="content"/', $template);
+        $this->assertSame(substr_count($template, '<div'), substr_count($template, '</div>'));
+        $this->assertStringNotContainsString('<section', $template);
+        $this->assertStringNotContainsString('</section>', $template);
     }
 
     private function assertTranslatedWithDomain(OrderRevocatorFormModuleFrontController $controller, string $id, string $domain): void
