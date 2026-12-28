@@ -140,15 +140,55 @@ class OrderRevocatorFormControllerTest extends TestCase
         $controller = $this->newController();
         $_POST = $this->validPayload(['rendered_at' => $this->signed(time() - 10)]);
 
-        try {
-            $controller->initContent();
-            $this->fail('Expected a redirect after a successful submission.');
-        } catch (RedirectException $e) {
-            $this->assertStringContainsString('success=1', $e->getUrl());
-        }
+        // no redirect: without cookies the next page would not know about the submission
+        $controller->initContent();
 
+        $this->assertTrue($this->assigned($controller)['success']);
+        $this->assertSame([], $controller->errors);
         $this->assertCount(1, $this->records());
         $this->assertCount(2, Mail::$log);
+    }
+
+    /** Requests the form page again, with the cookies of an earlier request. */
+    private function open(?Cookie $cookie = null, array $query = ['success' => '1']): OrderRevocatorFormModuleFrontController
+    {
+        $_POST = [];
+        $_GET = $query;
+        $controller = $this->newController();
+        if ($cookie !== null) {
+            $controller->context->cookie = $cookie;
+        }
+        $controller->initContent();
+
+        return $controller;
+    }
+
+    public function testTheAddressAloneDoesNotShowTheConfirmation(): void
+    {
+        $this->assertFalse($this->assigned($this->open())['success']);
+        $this->assertFalse($this->assigned($this->open(null, ['success' => '1', 'submit_revocation' => '']))['success']);
+    }
+
+    public function testTheConfirmationAppearsExactlyOnceAfterASubmission(): void
+    {
+        [$controller] = $this->submit();
+        $cookie = $controller->context->cookie;
+
+        $this->assertTrue($this->assigned($this->open($cookie))['success']);
+        // reload, bookmark
+        $this->assertFalse($this->assigned($this->open($cookie))['success']);
+    }
+
+    public function testHoneypotWithoutCookiesLooksLikeSuccessToo(): void
+    {
+        $controller = $this->newController();
+        $_POST = $this->validPayload(['website_hp' => 'http://spam.example']);
+
+        $controller->initContent();
+
+        $this->assertTrue($this->assigned($controller)['success']);
+        $this->assertEmpty(Mail::$log);
+        $this->assertEmpty($this->records());
     }
 
     public function testMadeUpTimestampIsIgnored(): void

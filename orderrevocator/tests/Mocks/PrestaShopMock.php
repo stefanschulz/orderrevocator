@@ -190,6 +190,11 @@ class Cookie
         return isset($this->data[$key]);
     }
 
+    public function __unset($key): void
+    {
+        unset($this->data[$key]);
+    }
+
     public function write(): void
     {
         // no-op: values already live in $this->data for the duration of the test
@@ -442,6 +447,12 @@ class Module
 
 class ModuleFrontController extends Module
 {
+    // public in PrestaShop's controllers: a module controller must not declare them again with less visibility
+    // ($errors comes from the Module stand-in this class extends)
+    public $warning = [];
+    public $success = [];
+    public $info = [];
+
     public ?string $lastTemplate = null;
 
     public function initContent(): void

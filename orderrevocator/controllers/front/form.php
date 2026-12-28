@@ -38,6 +38,9 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         'message' => '',
     ];
 
+    /** @var bool whether to show that the revocation was received; $success belongs to the parent class */
+    private $confirmed = false;
+
     /** @var string|null receipt time of a revocation whose confirmation mail failed */
     private $unconfirmedSince;
 
@@ -58,6 +61,10 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         if (Tools::isSubmit('submit_revocation')) {
             $this->handleRevocationSubmit();
         } else {
+            // the confirmation of a submission is shown once; the address alone cannot bring it up
+            $this->confirmed = (bool) $this->context->cookie->orderrevocator_confirm;
+            unset($this->context->cookie->orderrevocator_confirm);
+
             // remember when the (empty) form was handed to the visitor, used to rate-limit submissions
             $this->context->cookie->orderrevocator_rendered_at = time();
             $this->context->cookie->write();
@@ -73,7 +80,7 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
                 'customer_email' => Definitions::MAX_LENGTH_EMAIL,
                 'message' => Definitions::MAX_LENGTH_MESSAGE,
             ],
-            'success' => (bool) Tools::getValue('success'),
+            'success' => $this->confirmed,
             'token' => Tools::getToken(false),
             'rendered_at' => $this->signedTimestamp($this->formRenderedAt ?? time()),
             'unconfirmed_since' => $this->unconfirmedSince,
@@ -131,7 +138,10 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 
         // bot protection, check honeypot
         if (!empty(Tools::getValue('website_hp'))) {
-            Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
+            // answer as if it had worked
+            $this->confirm();
+
+            return;
         }
 
         // there is no scheduler in PrestaShop, so every submission cleans up
@@ -241,7 +251,24 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             return;
         }
 
-        // redirect, avoid page refresh duplicate submits
+        $this->confirm();
+    }
+
+    /**
+     * Tells the visitor once that the revocation was received.
+     */
+    private function confirm(): void
+    {
+        // without cookies nothing survives a redirect: confirm in the answer to the submission
+        if (!$this->context->cookie->orderrevocator_rendered_at) {
+            $this->confirmed = true;
+
+            return;
+        }
+
+        // redirect, so that reloading the page does not submit again
+        $this->context->cookie->orderrevocator_confirm = 1;
+        $this->context->cookie->write();
         Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
     }
 
