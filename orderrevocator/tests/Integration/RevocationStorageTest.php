@@ -62,6 +62,16 @@ class RevocationStorageTest extends TestCase
         $this->assertSame([1 => 'Revocations', 2 => 'Widerrufe'], $tab->name);
     }
 
+    public function testUpgradeDropsTheCombinedStylesheet(): void
+    {
+        // PrestaShop keeps serving the old combined file after a module upgrade otherwise
+        Media::$cacheCleared = 0;
+
+        $this->assertTrue(upgrade_module_1_3_0(new OrderRevocator()));
+
+        $this->assertSame(1, Media::$cacheCleared);
+    }
+
     public function testInstallationLeavesTheMenuEntryToPrestaShop(): void
     {
         $module = new OrderRevocator();

@@ -302,6 +302,16 @@ class PrestaShopLogger
     }
 }
 
+class Media
+{
+    public static int $cacheCleared = 0;
+
+    public static function clearCache(): void
+    {
+        ++self::$cacheCleared;
+    }
+}
+
 class SmartyStub
 {
     public array $assigned = [];

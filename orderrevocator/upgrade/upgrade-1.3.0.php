@@ -28,6 +28,8 @@ if (!defined('_PS_VERSION_')) {
 
 /**
  * 1.3.0 stores revocations: add the table, the retention setting and the menu entry.
+ * The stylesheet changed as well, and a module upgrade alone does not rebuild the
+ * combined CSS of the shop.
  *
  * Only new classes are used here, the module class of the previous version may
  * still be the one in memory.
@@ -35,6 +37,8 @@ if (!defined('_PS_VERSION_')) {
 function upgrade_module_1_3_0(Module $module): bool
 {
     require_once __DIR__ . '/../vendor/autoload.php';
+
+    Media::clearCache();
 
     $installer = new Installer();
 
