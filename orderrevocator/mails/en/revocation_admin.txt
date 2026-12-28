@@ -5,7 +5,7 @@ A new order cancellation has been received via the online form. The list of revo
 Details on cancellation:
 ==================================================
 Customer: {customer_name_txt}
-E-Mail-Address: {customer_email_txt}
+Email address: {customer_email_txt}
 Order Reference: {order_reference_txt}
 Date of receipt: {timestamp}
 
