@@ -18,22 +18,11 @@
  * @license   http://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  *}
 <div class="col-md-2 links wrapper">
-    <p class="h3 hidden-sm-down">{l s='Legal' d='Modules.Orderrevocator.Shop'}</p>
+    {* Never hide this link behind a toggle: the revocation function has to be visible at all times. *}
+    <p class="h3">{l s='Legal' d='Modules.Orderrevocator.Shop'}</p>
 
-    <div class="title clearfix hidden-md-up" data-target="#footer_revocation_collapse" data-toggle="collapse">
-        <span>{l s='Legal' d='Modules.Orderrevocator.Shop'}</span>
-        <span class="float-xs-right">
-            <span class="navbar-toggler-bar add"></span>
-            <span class="navbar-toggler-bar remove"></span>
-        </span>
-    </div>
-
-    <ul id="footer_revocator_collapse" class="collapse item-list">
-        <li  style="list-style: none; margin-top: 10px;">
-            <a class="btn btn-primary btn-orderrevocator" href="{$revocation_url|escape:'html':'UTF-8'}" title="{l s='Revoke order' d='Modules.Orderrevocator.Shop'}" rel="nofollow">
-                <i class="material-icons font-size-16" style="vertical-align: middle; margin-right: 5px;">history</i>
-                {l s='Revoke order' d='Modules.Orderrevocator.Shop'}
-            </a>
-        </li>
-    </ul>
+    <a class="btn btn-primary btn-orderrevocator" href="{$revocation_url|escape:'html':'UTF-8'}" title="{l s='Revoke order' d='Modules.Orderrevocator.Shop'}" rel="nofollow">
+        <i class="material-icons font-size-16" style="vertical-align: middle; margin-right: 5px;">history</i>
+        {l s='Revoke order' d='Modules.Orderrevocator.Shop'}
+    </a>
 </div>
