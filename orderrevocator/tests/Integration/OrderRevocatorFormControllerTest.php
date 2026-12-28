@@ -313,7 +313,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $controller = $this->newController();
         $this->markFormAsRenderedInThePast($controller);
         $_POST = $this->validPayload([
-            'customer_name' => 'Max! Mustermann', // "!" is rejected by isName()
+            'customer_name' => 'Max <Mustermann>', // "<" and ">" are refused
             'customer_email' => 'not-an-email',
             'order_reference' => 'ORD<1>', // "<" and ">" are rejected by isReference()
         ]);
@@ -333,6 +333,63 @@ class OrderRevocatorFormControllerTest extends TestCase
         foreach ($controller->errors as $error) {
             $this->assertTranslatedWithDomain($controller, $error, Definitions::TRANS_SHOP);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function namesRejectedByPrestaShopCustomerAccounts(): array
+    {
+        return [
+            'brackets' => ['Anna (geb. Meier)'],
+            'digit' => ['Firma 1a'],
+            'ordinal' => ['Max Mustermann 2nd'],
+            'other punctuation' => ['Müller, Schmidt + Co. KG; "Nord"'],
+        ];
+    }
+
+    /**
+     * @dataProvider namesRejectedByPrestaShopCustomerAccounts
+     */
+    public function testAnyNameOfAPersonOrCompanyIsAccepted(string $name): void
+    {
+        $this->assertFalse(Validate::isName($name), 'guard: the account rule would refuse this');
+
+        [$controller, $url] = $this->submit(['customer_name' => $name]);
+
+        $this->assertSame([], $controller->errors);
+        $this->assertStringContainsString('success=1', (string) $url);
+        $this->assertSame($name, $this->records()[0]['customer_name']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function refusedNames(): array
+    {
+        return [
+            'script' => ['<script>alert(1)</script>'],
+            'less than' => ['a < b'],
+            'greater than' => ['a > b'],
+            'line break' => ["Max\r\nBcc: x@example.com"],
+            'tab' => ["Max\tMustermann"],
+            'null byte' => ["Max\0Mustermann"],
+            'delete' => ["Max\x7F"],
+            'invalid utf-8' => ["M\xFCller"],
+        ];
+    }
+
+    /**
+     * @dataProvider refusedNames
+     */
+    public function testMarkupAndControlCharactersInTheNameAreRefused(string $name): void
+    {
+        [$controller, $url] = $this->submit(['customer_name' => $name]);
+
+        $this->assertNull($url);
+        $this->assertSame(['Please, enter a valid name.'], $controller->errors);
+        $this->assertEmpty(Mail::$log);
+        $this->assertEmpty($this->records());
     }
 
     public function testMissingFieldsAreReportedAsInvalid(): void

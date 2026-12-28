@@ -126,7 +126,7 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         $customerEmail = $input['customer_email'];
         $message = $input['message'];
 
-        if (empty($customerName) || !Validate::isName($customerName) || $this->isLongerThan($customerName, Definitions::MAX_LENGTH_NAME)) {
+        if (!$this->isAcceptableName($customerName)) {
             $this->errors[] = $this->trans('Please, enter a valid name.', [], Definitions::TRANS_SHOP);
         }
 
@@ -297,6 +297,19 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 
         // browsers send CRLF but count a line break as one character for maxlength
         return trim(str_replace(["\r\n", "\r"], "\n", $value));
+    }
+
+    /**
+     * Whatever a person or company is called. Validate::isName() is made for
+     * customer accounts and rejects digits and brackets, which must not keep
+     * anyone from revoking. The name is escaped wherever it is shown.
+     */
+    private function isAcceptableName(?string $name): bool
+    {
+        // preg_match() returns false for invalid UTF-8, which is refused as well
+        return $name !== null && $name !== ''
+            && !$this->isLongerThan($name, Definitions::MAX_LENGTH_NAME)
+            && preg_match('/[\p{Cc}<>]/u', $name) === 0;
     }
 
     private function isLongerThan(string $value, int $limit): bool
