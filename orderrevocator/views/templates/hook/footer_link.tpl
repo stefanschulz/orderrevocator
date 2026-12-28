@@ -17,7 +17,7 @@
  * @copyright 2026 Stefan Schulz
  * @license   http://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  *}
-<div class="col-md-2 links wrapper orderrevocator-footer">
+<div class="col-md-3 links wrapper orderrevocator-footer">
     {* Never hide this link behind a toggle: the revocation function has to be visible at all times. *}
     <p class="h3">{l s='Legal' d='Modules.Orderrevocator.Shop'}</p>
 

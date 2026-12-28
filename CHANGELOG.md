@@ -22,6 +22,7 @@ The revocation button in the shop footer is no longer hidden. Revocations are no
 
 ### Fixed
 - The footer button was invisible in most views.
+- A longer button label could run past the screen edge at tablet and small desktop widths.
 - Failed or disabled e-mails were reported as success, and the revocation was lost.
 - Fast or cookieless submissions were dropped although success was shown.
 - Array input caused a server error; input lengths are now limited.

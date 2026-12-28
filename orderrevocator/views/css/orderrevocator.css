@@ -1,7 +1,8 @@
 /* Custom Styling revocation link */
 .btn-orderrevocator {
     display: inline-block;
-    white-space: nowrap;
+    /* explicitly: the theme keeps buttons on one line, longer labels would leave the screen */
+    white-space: normal;
     transition: all 0.2s ease-in-out;
     font-weight: 600;
     padding: 8px 15px;
