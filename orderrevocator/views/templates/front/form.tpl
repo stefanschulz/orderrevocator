@@ -54,6 +54,7 @@
             <form action="{$action_url}" method="post">
                 {* CSRF Security Token *}
                 <input type="hidden" name="token" value="{$token}">
+                <input type="hidden" name="rendered_at" value="{$rendered_at|escape:'html':'UTF-8'}">
 
                 {* Honeypot Bot Protection *}
                 <div style="display:none !important;">

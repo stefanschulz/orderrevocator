@@ -44,6 +44,9 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     /** @var bool show the shop's contact details next to the errors */
     private $offerContact = false;
 
+    /** @var int|null when the visitor first received the form they submitted */
+    private $formRenderedAt;
+
     /**
      * @throws PrestaShopException
      */
@@ -72,6 +75,7 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             ],
             'success' => (bool) Tools::getValue('success'),
             'token' => Tools::getToken(false),
+            'rendered_at' => $this->signedTimestamp($this->formRenderedAt ?? time()),
             'unconfirmed_since' => $this->unconfirmedSince,
             'offer_contact' => $this->offerContact,
             'contact_email' => (string) Configuration::get('PS_SHOP_EMAIL'),
@@ -97,11 +101,17 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         // there is no scheduler in PrestaShop, so every submission cleans up
         (new RevocationRepository())->purgeExpired();
 
-        // bot protection, reject submissions that arrive faster than a human could fill the form
-        $renderedAt = (int) $this->context->cookie->orderrevocator_rendered_at;
+        // bot protection, ask again if the form came back faster than a human could fill it.
+        // Never swallow such a submission: it may be autofill, or a browser without cookies.
+        $renderedAt = $this->submittedTimestamp() ?: (int) $this->context->cookie->orderrevocator_rendered_at;
         if ($renderedAt === 0 || (time() - $renderedAt) < Definitions::RATE_LIMIT_MIN_FILL_SECONDS) {
-            Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
+            // keep the first timestamp, so that submitting again succeeds
+            $this->formRenderedAt = $renderedAt ?: time();
+            $this->errors[] = $this->trans('Please check your details and submit the form again.', [], Definitions::TRANS_SHOP);
+
+            return;
         }
+        $this->formRenderedAt = $renderedAt;
 
         // rate limit, avoid repeated submissions from the same visitor in quick succession
         $lastSubmitAt = (int) $this->context->cookie->orderrevocator_last_submit_at;
@@ -216,6 +226,26 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     {
         // no customer data in the log, only the ID of the record
         PrestaShopLogger::addLog($message, 3, null, 'OrderRevocator', $id, true);
+    }
+
+    /**
+     * The render time as a value for a hidden field, signed so it cannot be made up.
+     * It works without cookies.
+     */
+    private function signedTimestamp(int $time): string
+    {
+        return $time . '.' . hash_hmac('sha256', Definitions::MODULE_NAME . '|' . $time, _COOKIE_KEY_);
+    }
+
+    /**
+     * @return int the time from the submitted form, 0 if missing or not signed by this shop
+     */
+    private function submittedTimestamp(): int
+    {
+        $value = (string) $this->readField('rendered_at');
+        $time = (int) strtok($value, '.');
+
+        return $time > 0 && hash_equals($this->signedTimestamp($time), $value) ? $time : 0;
     }
 
     /**

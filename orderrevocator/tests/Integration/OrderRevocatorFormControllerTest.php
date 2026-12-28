@@ -83,36 +83,88 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertEmpty(Mail::$log, 'A honeypot hit must never trigger an email.');
     }
 
-    public function testSubmissionWithoutAPriorPageLoadIsTreatedAsBot(): void
+    private const ASK_AGAIN = 'Please check your details and submit the form again.';
+
+    private function signed(int $time): string
     {
-        // No orderrevocator_rendered_at cookie was ever set - a real visitor always has one.
-        $controller = $this->newController();
-        $_POST = $this->validPayload();
-
-        try {
-            $controller->initContent();
-            $this->fail('Expected a redirect.');
-        } catch (RedirectException $e) {
-            $this->assertStringContainsString('success=1', $e->getUrl());
-        }
-
-        $this->assertEmpty(Mail::$log, 'A submission with no render timestamp must be treated as automated.');
+        return $time . '.' . hash_hmac('sha256', 'orderrevocator|' . $time, _COOKIE_KEY_);
     }
 
-    public function testSubmissionFasterThanTheMinimumFillTimeIsTreatedAsBot(): void
+    /**
+     * Without cookie and without the signed field there is nothing to judge the
+     * speed by: the form is shown again instead of silently dropping the input.
+     */
+    public function testSubmissionWithoutAnyTimestampShowsTheFormAgain(): void
     {
         $controller = $this->newController();
-        $this->markFormAsRenderedInThePast($controller, Definitions::RATE_LIMIT_MIN_FILL_SECONDS - 1);
         $_POST = $this->validPayload();
+
+        $controller->initContent();
+
+        $this->assertSame([self::ASK_AGAIN], $controller->errors);
+        $this->assertTranslatedWithDomain($controller, self::ASK_AGAIN, Definitions::TRANS_SHOP);
+        $this->assertEmpty(Mail::$log);
+        $this->assertEmpty($this->records());
+        $assigned = $this->assigned($controller);
+        $this->assertFalse($assigned['success']);
+        $this->assertSame('max@example.com', $assigned['form_values']['customer_email']);
+        $this->assertSame('Please cancel my order.', $assigned['form_values']['message']);
+        $this->assertEqualsWithDelta(time(), (int) $assigned['rendered_at'], 2, 'The next submission needs a timestamp.');
+    }
+
+    public function testTooFastSubmissionShowsTheFormAgainAndKeepsTheFirstTimestamp(): void
+    {
+        $first = time() - (Definitions::RATE_LIMIT_MIN_FILL_SECONDS - 1);
+        $controller = $this->newController();
+        $_POST = $this->validPayload(['rendered_at' => $this->signed($first)]);
+
+        $controller->initContent();
+
+        $this->assertSame([self::ASK_AGAIN], $controller->errors);
+        $this->assertEmpty(Mail::$log);
+        // handing out a newer timestamp each time could lock a quick visitor in a loop
+        $this->assertSame($this->signed($first), $this->assigned($controller)['rendered_at']);
+    }
+
+    public function testVisitorWithoutCookiesCanRevoke(): void
+    {
+        $controller = $this->newController();
+        $_POST = $this->validPayload(['rendered_at' => $this->signed(time() - 10)]);
 
         try {
             $controller->initContent();
-            $this->fail('Expected a redirect.');
+            $this->fail('Expected a redirect after a successful submission.');
         } catch (RedirectException $e) {
             $this->assertStringContainsString('success=1', $e->getUrl());
         }
 
+        $this->assertCount(1, $this->records());
+        $this->assertCount(2, Mail::$log);
+    }
+
+    public function testMadeUpTimestampIsIgnored(): void
+    {
+        foreach (['', 'abc', (time() - 100) . '.0123', (string) (time() - 100), ['x']] as $value) {
+            $controller = $this->newController();
+            $_POST = $this->validPayload(['rendered_at' => $value]);
+
+            $controller->initContent();
+
+            $this->assertSame([self::ASK_AGAIN], $controller->errors, var_export($value, true));
+        }
         $this->assertEmpty(Mail::$log);
+    }
+
+    public function testFreshFormCarriesASignedTimestamp(): void
+    {
+        $controller = $this->newController();
+
+        $controller->initContent();
+
+        $rendered = $this->assigned($controller)['rendered_at'];
+        $this->assertSame($this->signed((int) $rendered), $rendered);
+        $template = file_get_contents(__DIR__ . '/../../views/templates/front/form.tpl');
+        $this->assertStringContainsString('name="rendered_at"', $template);
     }
 
     public function testCooldownBlocksASecondSubmissionFromTheSameVisitor(): void

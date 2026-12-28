@@ -106,6 +106,10 @@
         <source>Please note this time or take a screenshot of this page.</source>
         <target>Bitte notieren Sie sich diese Zeit oder machen Sie ein Bildschirmfoto dieser Seite.</target>
       </trans-unit>
+      <trans-unit id="0725c98c6ba0b3914bfe2de59b16d5a2">
+        <source>Please check your details and submit the form again.</source>
+        <target>Bitte prüfen Sie Ihre Angaben und senden Sie das Formular erneut ab.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
