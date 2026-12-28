@@ -86,6 +86,19 @@ class RevocationStorageTest extends TestCase
         $this->assertSame(36, (new RevocationRepository())->retentionMonths());
     }
 
+    public function testUninstallingKeepsTheRecordsButNotTheAddressHashes(): void
+    {
+        $repository = new RevocationRepository();
+        $repository->createTable();
+        $this->add('KEPT', date('Y-m-d H:i:s'));
+        Db::getInstance()->execute("UPDATE ps_orderrevocator_request SET ip_hash = 'abc'");
+
+        (new OrderRevocator())->uninstall();
+
+        $this->assertSame(['KEPT'], $this->references());
+        $this->assertNull(Db::getInstance()->getValue('SELECT ip_hash FROM ps_orderrevocator_request'));
+    }
+
     public function testPurgeDeletesOnlyWhatIsOlderThanTheRetentionPeriod(): void
     {
         (new RevocationRepository())->createTable();

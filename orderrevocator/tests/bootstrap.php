@@ -30,7 +30,8 @@ if (!defined('_MYSQL_ENGINE_')) {
 }
 
 if (!defined('_COOKIE_KEY_')) {
-    define('_COOKIE_KEY_', 'unit-test-cookie-key');
+    define('_DB_NAME_', 'prestashop_test');
+define('_COOKIE_KEY_', 'unit-test-cookie-key');
 }
 
 // Minimal stand-ins for the PrestaShop core classes this module depends on.

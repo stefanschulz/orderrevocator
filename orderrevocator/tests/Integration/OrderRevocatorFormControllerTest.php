@@ -12,6 +12,7 @@ class OrderRevocatorFormControllerTest extends TestCase
     {
         $_POST = [];
         $_GET = [];
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
         Mail::reset();
         Db::reset();
         (new RevocationRepository())->createTable();
@@ -167,22 +168,124 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertStringContainsString('name="rendered_at"', $template);
     }
 
+    private const REPEATED = 'You have already submitted a cancellation for this order reference. Please wait a moment and try again, or contact us directly if this is urgent.';
+    private const TOO_MANY = 'Too many cancellation requests have been sent in the last hour. Please try again later or contact us directly.';
+
+    /** Moves every stored revocation into the past. */
+    private function age(int $seconds): void
+    {
+        Db::getInstance()->execute("UPDATE ps_orderrevocator_request SET date_add = '" . date('Y-m-d H:i:s', time() - $seconds) . "'");
+    }
+
+    private function assertRefused(string $message, array $overrides): void
+    {
+        $mails = count(Mail::$log);
+        $stored = count($this->records());
+
+        [$controller, $url] = $this->submit($overrides);
+
+        $this->assertNull($url, 'A refused submission must not look successful.');
+        $this->assertSame([$message], $controller->errors);
+        $this->assertTranslatedWithDomain($controller, $message, Definitions::TRANS_SHOP);
+        $this->assertCount($mails, Mail::$log, 'A refused submission sends nothing.');
+        $this->assertCount($stored, $this->records());
+        $assigned = $this->assigned($controller);
+        $this->assertFalse($assigned['success']);
+        $this->assertTrue($assigned['offer_contact']);
+        $this->assertSame('shop@example.com', $assigned['contact_email']);
+        $this->assertSame($overrides['order_reference'] ?? 'ORD12345', $assigned['form_values']['order_reference']);
+    }
+
+    private function assertAccepted(array $overrides): void
+    {
+        [$controller, $url] = $this->submit($overrides);
+
+        $this->assertSame([], $controller->errors);
+        $this->assertStringContainsString('success=1', (string) $url);
+    }
+
     public function testCooldownBlocksASecondSubmissionFromTheSameVisitor(): void
     {
-        $controller = $this->newController();
-        $this->markFormAsRenderedInThePast($controller);
-        $controller->context->cookie->orderrevocator_last_submit_at = time() - 1;
-        $_POST = $this->validPayload();
+        $this->assertAccepted([]);
+        $this->age(Definitions::RATE_LIMIT_COOLDOWN_SECONDS - 5);
 
-        $controller->initContent();
+        // the same order and address, however it is typed, and with fresh cookies
+        $this->assertRefused(self::REPEATED, ['order_reference' => 'ord12345', 'customer_email' => 'MAX@Example.com']);
 
-        $this->assertEmpty(Mail::$log, 'No mail must be sent while the cooldown is active.');
-        $this->assertCount(1, $controller->errors);
-        $this->assertSame(
-            'You have already submitted a cancellation request recently. Please wait a moment and try again, or contact us directly if this is urgent.',
-            $controller->errors[0]
-        );
-        $this->assertTranslatedWithDomain($controller, $controller->errors[0], Definitions::TRANS_SHOP);
+        $this->age(Definitions::RATE_LIMIT_COOLDOWN_SECONDS + 1);
+        $this->assertAccepted([]);
+    }
+
+    public function testDifferentOrderNumbersPassBackToBack(): void
+    {
+        $this->assertAccepted(['order_reference' => 'FIRST']);
+        $this->assertAccepted(['order_reference' => 'SECOND']);
+        // the same order number of another customer is not a repeat either
+        $this->assertAccepted(['order_reference' => 'FIRST', 'customer_email' => 'erika@example.com']);
+    }
+
+    public function testFourthSubmissionToOneAddressWithinAnHourIsRefused(): void
+    {
+        for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_EMAIL; ++$i) {
+            $_SERVER['REMOTE_ADDR'] = '203.0.113.' . $i;
+            $this->assertAccepted(['order_reference' => 'ORD' . $i, 'customer_email' => 'victim@example.com']);
+        }
+
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.99';
+        $this->assertSame(3, Definitions::RATE_LIMIT_MAX_PER_EMAIL);
+        $this->assertRefused(self::TOO_MANY, ['order_reference' => 'ORD4', 'customer_email' => 'Victim@Example.COM']);
+        // other recipients are not affected
+        $this->assertAccepted(['order_reference' => 'ORD4']);
+    }
+
+    public function testEleventhSubmissionFromOneAddressWithinAnHourIsRefused(): void
+    {
+        for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_IP; ++$i) {
+            $this->assertAccepted(['order_reference' => 'ORD' . $i, 'customer_email' => "c{$i}@example.com"]);
+        }
+
+        $this->assertSame(10, Definitions::RATE_LIMIT_MAX_PER_IP);
+        $this->assertRefused(self::TOO_MANY, ['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
+        // other visitors are not affected
+        $_SERVER['REMOTE_ADDR'] = '198.51.100.7';
+        $this->assertAccepted(['order_reference' => 'ORD11', 'customer_email' => 'c11@example.com']);
+    }
+
+    public function testLimitsOnlyCountTheLastHour(): void
+    {
+        for ($i = 1; $i <= Definitions::RATE_LIMIT_MAX_PER_EMAIL; ++$i) {
+            $this->assertAccepted(['order_reference' => 'ORD' . $i]);
+        }
+        $this->age(Definitions::RATE_LIMIT_WINDOW_SECONDS + 1);
+
+        $this->assertAccepted(['order_reference' => 'ORD4']);
+    }
+
+    public function testVisitorAddressIsOnlyStoredAsKeyedHashAndForgottenAfterADay(): void
+    {
+        $this->assertAccepted([]);
+
+        $stored = $this->records()[0];
+        $this->assertSame(hash_hmac('sha256', 'ip|203.0.113.10', _COOKIE_KEY_), $stored['ip_hash']);
+        $this->assertStringNotContainsString('203.0.113.10', implode('|', array_map('strval', $stored)));
+
+        (new RevocationRepository())->purgeExpired();
+        $this->assertNotNull($this->records()[0]['ip_hash'], 'Still needed for the limit.');
+
+        $this->age(Definitions::IP_HASH_LIFETIME_SECONDS + 1);
+        (new RevocationRepository())->purgeExpired();
+        $this->assertNull($this->records()[0]['ip_hash']);
+        $this->assertSame('max@example.com', $this->records()[0]['customer_email'], 'Only the hash goes.');
+    }
+
+    public function testCountingAndStoringHappenUnderALock(): void
+    {
+        $this->assertAccepted([]);
+        $this->assertSame(['GET_LOCK', 'RELEASE_LOCK'], Db::$locks);
+
+        // a refusal releases it too
+        $this->assertRefused(self::REPEATED, []);
+        $this->assertSame(['GET_LOCK', 'RELEASE_LOCK', 'GET_LOCK', 'RELEASE_LOCK'], Db::$locks);
     }
 
     public function testInvalidTokenAddsAnErrorWithoutSendingMail(): void
@@ -326,7 +429,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertStringNotContainsString('$smarty.post', $template);
     }
 
-    public function testValidSubmissionSendsBothMailsAndStartsTheCooldown(): void
+    public function testValidSubmissionSendsBothMails(): void
     {
         $controller = $this->newController();
         $this->markFormAsRenderedInThePast($controller);
@@ -354,9 +457,6 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertSame('shop@example.com', $adminMail['to']);
         $this->assertSame('Example Shop', $adminMail['toName']);
         $this->assertStringContainsString('ORD&1', $adminMail['subject']);
-
-        // The cooldown must be armed so a rapid second submission gets blocked.
-        $this->assertGreaterThan(0, (int) $controller->context->cookie->orderrevocator_last_submit_at);
     }
 
     /**
@@ -481,7 +581,11 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertTrue($assigned['offer_contact']);
         $this->assertNull($assigned['unconfirmed_since']);
         $this->assertSame('ORD12345', $assigned['form_values']['order_reference']);
-        $this->assertNull($controller->context->cookie->orderrevocator_last_submit_at, 'A lost revocation must not lock the visitor out.');
+
+        // a lost revocation must not lock the visitor out
+        Db::$failing = [];
+        Mail::$results = [];
+        $this->assertAccepted([]);
     }
 
     public function testDatabaseExceptionInDebugModeCountsAsNotStored(): void

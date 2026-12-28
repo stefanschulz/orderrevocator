@@ -20,13 +20,25 @@ class Db
     public static bool $throwOnFailure = false;
     /** @var string[] CREATE TABLE statements as the module wrote them */
     public static array $tableDefinitions = [];
+    /** @var string[] GET_LOCK and RELEASE_LOCK calls in the order they happened */
+    public static array $locks = [];
 
     private PDO $pdo;
 
     private function __construct()
     {
-        $this->pdo = new PDO('sqlite::memory:');
+        // the driver class (PHP 8.4+) replaces PDO::sqliteCreateFunction()
+        $driver = class_exists(Pdo\Sqlite::class);
+        $this->pdo = $driver ? new Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $createFunction = $driver ? 'createFunction' : 'sqliteCreateFunction';
+        foreach (['GET_LOCK', 'RELEASE_LOCK'] as $function) {
+            $this->pdo->{$createFunction}($function, static function (string $name, ...$rest) use ($function): int {
+                self::$locks[] = $function;
+
+                return 1;
+            });
+        }
     }
 
     public static function getInstance(): Db
@@ -40,6 +52,7 @@ class Db
         self::$failing = [];
         self::$throwOnFailure = false;
         self::$tableDefinitions = [];
+        self::$locks = [];
     }
 
     public function execute(string $sql): bool

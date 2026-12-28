@@ -25,6 +25,26 @@ were sent, and lets you send either again, delete single entries or delete all o
 Access follows the permissions of the menu entry: *view* to see the list, *edit* to send mails again,
 *delete* to delete. As for every module, a restricted profile also needs the view permission for the module.
 
+## Limits against misuse
+
+The form sends mail to whatever address is typed in, so accepted revocations are limited:
+
+- at most 10 per hour from one IP address,
+- at most 3 per hour to one e-mail address,
+- the same order reference with the same e-mail address only once within 90 seconds.
+
+A refused visitor keeps the input and is shown how to contact the shop. The values are constants in
+`src/Entity/Definitions.php`. These limits do not stop someone who spreads requests over many IP
+addresses and many recipients.
+
+The IP address is never stored, only a hash keyed with the shop's secret, and that is emptied after 24
+hours (on the next submission or when the list is opened).
+
+**Behind a proxy or CDN:** the module asks PrestaShop for the visitor's address. PrestaShop reads
+`X-Forwarded-For` only if the request comes from a private or loopback IPv4 address. If your proxy or
+CDN connects from a public or IPv6 address, configure the web server to restore the visitor's address
+(for example Apache `mod_remoteip` or nginx `real_ip`), otherwise all visitors behind it share one limit.
+
 ## Configuration
 
 Open the module's configuration in the Module Manager:

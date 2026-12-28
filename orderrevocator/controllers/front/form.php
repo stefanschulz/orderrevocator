@@ -113,14 +113,6 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
         }
         $this->formRenderedAt = $renderedAt;
 
-        // rate limit, avoid repeated submissions from the same visitor in quick succession
-        $lastSubmitAt = (int) $this->context->cookie->orderrevocator_last_submit_at;
-        if ($lastSubmitAt !== 0 && (time() - $lastSubmitAt) < Definitions::RATE_LIMIT_COOLDOWN_SECONDS) {
-            $this->errors[] = $this->trans('You have already submitted a cancellation request recently. Please wait a moment and try again, or contact us directly if this is urgent.', [], Definitions::TRANS_SHOP);
-
-            return;
-        }
-
         // form protection
         if (Tools::getValue('token') !== Tools::getToken(false)) {
             $this->errors[] = $this->trans('Invalid security token.', [], Definitions::TRANS_SHOP);
@@ -169,7 +161,22 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     {
         $receivedAt = date('Y-m-d H:i:s');
         $repository = new RevocationRepository();
-        $id = $repository->add($this->revocation($customerName, $orderReference, $customerEmail, $message, $receivedAt));
+        $ipHash = $this->ipHash();
+        $revocation = $this->revocation($customerName, $orderReference, $customerEmail, $message, $receivedAt) + ['ip_hash' => $ipHash];
+
+        // checking the limits and storing must not be interleaved with another request
+        [$refusal, $id] = $repository->exclusively(function () use ($repository, $revocation, $ipHash): array {
+            $refusal = $this->refusal($repository, $revocation['customer_email'], $revocation['order_reference'], $ipHash);
+
+            return [$refusal, $refusal === null ? $repository->add($revocation) : 0];
+        });
+
+        if ($refusal !== null) {
+            $this->errors[] = $refusal;
+            $this->offerContact = true;
+
+            return;
+        }
 
         if ($id > 0) {
             $sent = $this->sendMails($customerName, $orderReference, $customerEmail, $message, $receivedAt);
@@ -191,10 +198,6 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
             }
         }
 
-        // start the cooldown for this visitor
-        $this->context->cookie->orderrevocator_last_submit_at = time();
-        $this->context->cookie->write();
-
         if (!$sent['customer']) {
             // no redirect: this message must not be reachable by a link
             $this->unconfirmedSince = $receivedAt;
@@ -204,6 +207,38 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
 
         // redirect, avoid page refresh duplicate submits
         Tools::redirect($this->context->link->getModuleLink(Definitions::MODULE_NAME, 'form', ['success' => 1]));
+    }
+
+    /**
+     * The limits are checked against the stored revocations, so dropping cookies does not reset them.
+     *
+     * @return string|null why this revocation is not accepted right now, for the visitor to read
+     */
+    private function refusal(RevocationRepository $repository, string $customerEmail, string $orderReference, string $ipHash): ?string
+    {
+        if ($repository->hasRecent($customerEmail, $orderReference, Definitions::RATE_LIMIT_COOLDOWN_SECONDS)) {
+            return $this->trans('You have already submitted a cancellation for this order reference. Please wait a moment and try again, or contact us directly if this is urgent.', [], Definitions::TRANS_SHOP);
+        }
+
+        $window = Definitions::RATE_LIMIT_WINDOW_SECONDS;
+        if ($repository->countRecentByEmail($customerEmail, $window) >= Definitions::RATE_LIMIT_MAX_PER_EMAIL
+            || ($ipHash !== '' && $repository->countRecentByIpHash($ipHash, $window) >= Definitions::RATE_LIMIT_MAX_PER_IP)) {
+            return $this->trans('Too many cancellation requests have been sent in the last hour. Please try again later or contact us directly.', [], Definitions::TRANS_SHOP);
+        }
+
+        return null;
+    }
+
+    /**
+     * The visitor's address as a keyed hash, the address itself is never stored.
+     * Behind a proxy with a public address the web server has to restore the
+     * visitor's address, see README.
+     */
+    private function ipHash(): string
+    {
+        $address = (string) Tools::getRemoteAddr();
+
+        return $address === '' ? '' : hash_hmac('sha256', 'ip|' . $address, _COOKIE_KEY_);
     }
 
     /**

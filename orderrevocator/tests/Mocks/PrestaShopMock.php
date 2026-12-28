@@ -46,6 +46,11 @@ class Tools
         return isset($_POST[$key]) || isset($_GET[$key]);
     }
 
+    public static function getRemoteAddr(): string
+    {
+        return $_SERVER['REMOTE_ADDR'] ?? '';
+    }
+
     public static function getToken(bool $page = true): string
     {
         return self::TEST_TOKEN;

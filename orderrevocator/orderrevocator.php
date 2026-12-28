@@ -67,6 +67,9 @@ class OrderRevocator extends Module
      */
     public function uninstall(): bool
     {
+        // the stored revocations stay; the address hashes only served the rate limit
+        (new RevocationRepository())->forgetIpHashes();
+
         return parent::uninstall()
             && $this->unregisterHook('displayFooter')
             && $this->unregisterHook('displayHeader');

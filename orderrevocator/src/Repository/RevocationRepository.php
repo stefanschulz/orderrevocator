@@ -25,6 +25,7 @@ namespace PrestaShop\Module\OrderRevocator\Repository;
 
 use Configuration;
 use Db;
+use PrestaShop\Module\OrderRevocator\Entity\Definitions;
 
 if (!defined('_PS_VERSION_')) {
     exit;
@@ -75,7 +76,7 @@ class RevocationRepository
     }
 
     /**
-     * @param array{id_shop: int, id_lang: int, customer_name: string, customer_email: string, order_reference: string, message: string, date_add: string} $revocation
+     * @param array{id_shop: int, id_lang: int, customer_name: string, customer_email: string, order_reference: string, message: string, date_add: string, ip_hash?: string} $revocation
      *
      * @return int the new ID, or 0 if the revocation could not be stored
      */
@@ -84,7 +85,7 @@ class RevocationRepository
         try {
             $db = Db::getInstance();
             // pSQL() with $htmlOK: store what was typed, output is escaped where it is shown
-            $inserted = $db->insert(self::TABLE, [
+            $columns = [
                 'id_shop' => (int) $revocation['id_shop'],
                 'id_lang' => (int) $revocation['id_lang'],
                 'customer_name' => pSQL($revocation['customer_name'], true),
@@ -92,12 +93,66 @@ class RevocationRepository
                 'order_reference' => pSQL($revocation['order_reference'], true),
                 'message' => pSQL($revocation['message'], true),
                 'date_add' => pSQL($revocation['date_add']),
-            ]);
+            ];
+            if (!empty($revocation['ip_hash'])) {
+                $columns['ip_hash'] = pSQL($revocation['ip_hash']);
+            }
+            $inserted = $db->insert(self::TABLE, $columns);
 
             return $inserted ? (int) $db->Insert_ID() : 0;
         } catch (\Exception $e) {
             // in debug mode a failed query throws instead of returning false
             return 0;
+        }
+    }
+
+    /**
+     * Runs $action while no other request can count or insert revocations, so that
+     * parallel submissions cannot all pass a limit. Without the lock (not granted
+     * in time) it runs anyway: a revocation must not get lost over it.
+     *
+     * @return mixed what $action returns
+     */
+    public function exclusively(callable $action)
+    {
+        // lock names are global to the database server, so tell shops apart
+        $name = "'orderrevocator_" . md5(_DB_NAME_ . _DB_PREFIX_) . "'";
+        $locked = $this->lockQuery('SELECT GET_LOCK(' . $name . ', 5)');
+
+        try {
+            return $action();
+        } finally {
+            if ($locked) {
+                $this->lockQuery('SELECT RELEASE_LOCK(' . $name . ')');
+            }
+        }
+    }
+
+    /** Whether this order reference was already revoked with this address moments ago. */
+    public function hasRecent(string $email, string $orderReference, int $seconds): bool
+    {
+        return $this->countRecent($this->equals('customer_email', $email) . ' AND ' . $this->equals('order_reference', $orderReference), $seconds) > 0;
+    }
+
+    public function countRecentByEmail(string $email, int $seconds): int
+    {
+        return $this->countRecent($this->equals('customer_email', $email), $seconds);
+    }
+
+    public function countRecentByIpHash(string $ipHash, int $seconds): int
+    {
+        return $this->countRecent("`ip_hash` = '" . pSQL($ipHash) . "'", $seconds);
+    }
+
+    /** Empties the address hashes of records older than the given age; 0 empties all of them. */
+    public function forgetIpHashes(int $olderThanSeconds = 0): void
+    {
+        $older = $olderThanSeconds > 0 ? " AND `date_add` < '" . date('Y-m-d H:i:s', time() - $olderThanSeconds) . "'" : '';
+
+        try {
+            Db::getInstance()->execute('UPDATE `' . $this->table() . '` SET `ip_hash` = NULL WHERE `ip_hash` IS NOT NULL' . $older);
+        } catch (\Exception $e) {
+            // cleaning up must never stop a revocation from being accepted
         }
     }
 
@@ -157,6 +212,7 @@ class RevocationRepository
     public function purgeExpired(): void
     {
         $this->purge($this->retentionMonths());
+        $this->forgetIpHashes(Definitions::IP_HASH_LIFETIME_SECONDS);
     }
 
     /**
@@ -170,6 +226,34 @@ class RevocationRepository
             Db::getInstance()->delete(self::TABLE, "date_add < '" . $cutoff->format('Y-m-d H:i:s') . "'");
         } catch (\Exception $e) {
             // cleaning up must never stop a revocation from being accepted
+        }
+    }
+
+    /** Case-insensitive comparison of a column with what the visitor typed. */
+    private function equals(string $column, string $value): string
+    {
+        return 'LOWER(`' . $column . "`) = '" . pSQL(mb_strtolower($value, 'UTF-8'), true) . "'";
+    }
+
+    private function countRecent(string $condition, int $seconds): int
+    {
+        try {
+            return (int) Db::getInstance()->getValue(
+                'SELECT COUNT(*) FROM `' . $this->table() . "` WHERE `date_add` > '" . date('Y-m-d H:i:s', time() - $seconds) . "' AND " . $condition,
+                false
+            );
+        } catch (\Exception $e) {
+            // without the table there is nothing to count, and the revocation still has to go through
+            return 0;
+        }
+    }
+
+    private function lockQuery(string $sql): bool
+    {
+        try {
+            return (int) Db::getInstance()->getValue($sql, false) === 1;
+        } catch (\Exception $e) {
+            return false;
         }
     }
 

@@ -36,8 +36,16 @@ class Definitions
     /** Minimum time a human needs between opening the form and submitting it. Blocks scripted instant submits. */
     public const RATE_LIMIT_MIN_FILL_SECONDS = 3;
 
-    /** Minimum time between two submissions from the same visitor. */
+    /** Time in which the same order reference and e-mail address count as a repeated submission. */
     public const RATE_LIMIT_COOLDOWN_SECONDS = 90;
+
+    /** How many revocations are accepted within the window, per visitor address and per recipient. */
+    public const RATE_LIMIT_MAX_PER_IP = 10;
+    public const RATE_LIMIT_MAX_PER_EMAIL = 3;
+    public const RATE_LIMIT_WINDOW_SECONDS = 3600;
+
+    /** The hash of the visitor address is emptied after this time. */
+    public const IP_HASH_LIFETIME_SECONDS = 86400;
 
     /** Input limits, enforced by the server and mirrored as maxlength in the form. */
     public const MAX_LENGTH_NAME = 255;

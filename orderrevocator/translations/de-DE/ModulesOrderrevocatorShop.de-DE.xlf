@@ -62,10 +62,6 @@
         <source>Your name</source>
         <target>Ihr Name</target>
       </trans-unit>
-      <trans-unit id="7a1e4c9d6a5f4e2c8b0e3f6d9c1a2b3d">
-        <source>You have already submitted a cancellation request recently. Please wait a moment and try again, or contact us directly if this is urgent.</source>
-        <target>Sie haben über dieses Formular bereits vor Kurzem einen Widerruf übermittelt. Bitte warten Sie einen Moment und versuchen Sie es erneut, oder kontaktieren Sie uns direkt, falls es dringend ist.</target>
-      </trans-unit>
       <trans-unit id="7e98e9dfd2fb35bc134f96b416ba1dd4">
         <source>The order reference is too long (maximum 64 characters).</source>
         <target>Die Bestellnummer ist zu lang (höchstens 64 Zeichen).</target>
@@ -109,6 +105,14 @@
       <trans-unit id="0725c98c6ba0b3914bfe2de59b16d5a2">
         <source>Please check your details and submit the form again.</source>
         <target>Bitte prüfen Sie Ihre Angaben und senden Sie das Formular erneut ab.</target>
+      </trans-unit>
+      <trans-unit id="9fb8cb70f131679d9ec0ca57f120c374">
+        <source>You have already submitted a cancellation for this order reference. Please wait a moment and try again, or contact us directly if this is urgent.</source>
+        <target>Für diese Bestellnummer haben Sie gerade schon einen Widerruf abgeschickt. Bitte warten Sie einen Moment und versuchen Sie es erneut, oder kontaktieren Sie uns direkt, falls es dringend ist.</target>
+      </trans-unit>
+      <trans-unit id="2b321bcd52b5f1c2d2b6fdaced3a3335">
+        <source>Too many cancellation requests have been sent in the last hour. Please try again later or contact us directly.</source>
+        <target>In der letzten Stunde wurden zu viele Widerrufe abgeschickt. Bitte versuchen Sie es später erneut oder kontaktieren Sie uns direkt.</target>
       </trans-unit>
     </body>
   </file>
