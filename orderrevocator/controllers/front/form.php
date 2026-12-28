@@ -57,8 +57,8 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     {
         parent::initContent();
 
-        // form sent?
-        if (Tools::isSubmit('submit_revocation')) {
+        // form sent? By POST only, so that name, address and message never end up in a URL
+        if (Tools::isSubmit('submit_revocation') && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $this->handleRevocationSubmit();
         } else {
             // the confirmation of a submission is shown once; the address alone cannot bring it up

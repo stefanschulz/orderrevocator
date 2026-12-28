@@ -13,6 +13,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         $_POST = [];
         $_GET = [];
         $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
         Meta::$pages = [];
         Mail::reset();
         Db::reset();
@@ -149,11 +150,33 @@ class OrderRevocatorFormControllerTest extends TestCase
         $this->assertCount(2, Mail::$log);
     }
 
+    public function testSubmissionByGetOnlyShowsTheForm(): void
+    {
+        foreach (['GET', 'HEAD'] as $method) {
+            $_SERVER['REQUEST_METHOD'] = $method;
+            $controller = $this->newController();
+            $this->markFormAsRenderedInThePast($controller);
+            $_POST = [];
+            // complete and with a valid token, as parameters of the address
+            $_GET = $this->validPayload();
+
+            $controller->initContent();
+
+            $this->assertSame([], $controller->errors, $method);
+            $this->assertEmpty(Mail::$log, $method);
+            $this->assertEmpty($this->records(), $method);
+            $assigned = $this->assigned($controller);
+            $this->assertFalse($assigned['success'], $method);
+            $this->assertSame('', $assigned['form_values']['customer_name'], 'Nothing from the address is put into the form.');
+        }
+    }
+
     /** Requests the form page again, with the cookies of an earlier request. */
     private function open(?Cookie $cookie = null, array $query = ['success' => '1']): OrderRevocatorFormModuleFrontController
     {
         $_POST = [];
         $_GET = $query;
+        $_SERVER['REQUEST_METHOD'] = 'GET';
         $controller = $this->newController();
         if ($cookie !== null) {
             $controller->context->cookie = $cookie;
