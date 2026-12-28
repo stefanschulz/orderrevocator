@@ -194,7 +194,7 @@ class AdminOrderRevocatorRequestsController extends ModuleAdminController
             return false;
         }
 
-        $mailer = new RevocationMailer($this->context->getTranslator());
+        $mailer = new RevocationMailer($this->context);
         $sent = $toMerchant ? $mailer->sendToMerchant($revocation) : $mailer->sendToCustomer($revocation);
 
         // a failed attempt does not take back a mail that had gone out before

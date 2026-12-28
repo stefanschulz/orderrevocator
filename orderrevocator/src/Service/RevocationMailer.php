@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PrestaShop\Module\OrderRevocator\Service;
 
 use Configuration;
+use Language;
 use Mail;
 use PrestaShop\Module\OrderRevocator\Entity\Definitions;
 
@@ -37,12 +38,12 @@ if (!defined('_PS_VERSION_')) {
  */
 class RevocationMailer
 {
-    /** @var object the PrestaShop translator */
-    private $translator;
+    /** @var object the PrestaShop context, builds a translator for any language */
+    private $context;
 
-    public function __construct(object $translator)
+    public function __construct(object $context)
     {
-        $this->translator = $translator;
+        $this->context = $context;
     }
 
     /**
@@ -50,10 +51,12 @@ class RevocationMailer
      */
     public function sendToCustomer(array $revocation): bool
     {
+        $idLang = (int) $revocation['id_lang'];
+
         return $this->send(
-            (int) $revocation['id_lang'],
+            $idLang,
             'revocation_customer',
-            $this->translator->trans('Confirmation of your cancellation request', [], Definitions::TRANS_ADMIN),
+            $this->translatorFor($idLang)->trans('Confirmation of your cancellation request', [], Definitions::TRANS_ADMIN),
             $this->templateVars($revocation),
             (string) $revocation['customer_email'],
             (string) $revocation['customer_name'],
@@ -62,21 +65,33 @@ class RevocationMailer
     }
 
     /**
+     * Written in the shop's default language, whatever language the customer used.
+     * Answering it reaches the customer.
+     *
      * @param array<string, mixed> $revocation
      */
     public function sendToMerchant(array $revocation): bool
     {
         $idShop = (int) $revocation['id_shop'];
+        $idLang = (int) Configuration::get('PS_LANG_DEFAULT', null, null, $idShop);
 
         return $this->send(
-            (int) $revocation['id_lang'],
+            $idLang,
             'revocation_admin',
-            $this->translator->trans('New cancellation request received: ', [], Definitions::TRANS_ADMIN) . $revocation['order_reference'],
+            $this->translatorFor($idLang)->trans('New cancellation request received: ', [], Definitions::TRANS_ADMIN) . $revocation['order_reference'],
             $this->templateVars($revocation),
             (string) Configuration::get('PS_SHOP_EMAIL', null, null, $idShop),
             (string) Configuration::get('PS_SHOP_NAME', null, null, $idShop),
-            $idShop
+            $idShop,
+            (string) $revocation['customer_email'],
+            (string) $revocation['customer_name']
         );
+    }
+
+    /** A translator for the language the mail is written in, not the one of the request. */
+    private function translatorFor(int $idLang): object
+    {
+        return $this->context->getTranslatorFromLocale((new Language($idLang))->locale);
     }
 
     /**
@@ -111,7 +126,7 @@ class RevocationMailer
     /**
      * @param array<string, string> $templateVars
      */
-    private function send(int $idLang, string $template, string $subject, array $templateVars, string $to, string $toName, int $idShop): bool
+    private function send(int $idLang, string $template, string $subject, array $templateVars, string $to, string $toName, int $idShop, ?string $replyTo = null, string $replyToName = ''): bool
     {
         // Mail::Send() reports success when the shop has e-mails switched off
         if ((int) Configuration::get('PS_MAIL_METHOD', null, null, $idShop) === Mail::METHOD_DISABLE) {
@@ -132,7 +147,10 @@ class RevocationMailer
                 null,
                 _PS_MODULE_DIR_ . Definitions::MODULE_NAME . '/mails/',
                 false, // never die(): a failed mail must not end the request
-                $idShop
+                $idShop,
+                null,
+                $replyTo,
+                $replyToName
             );
         } catch (\Throwable $e) {
             return false;

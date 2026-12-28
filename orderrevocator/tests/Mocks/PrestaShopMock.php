@@ -253,8 +253,14 @@ class TranslatorStub
     /** @var array<int, array{id: string, domain: ?string, locale: ?string}> */
     public static array $log = [];
 
+    /** @param string|null $ownLocale set for a translator made for one language */
+    public function __construct(private ?string $ownLocale = null)
+    {
+    }
+
     public function trans(string $id, array $params = [], ?string $domain = null, ?string $locale = null): string
     {
+        $locale ??= $this->ownLocale;
         self::$log[] = ['id' => $id, 'domain' => $domain, 'locale' => $locale];
 
         return $locale === null ? $id : "[{$locale}] {$id}";
@@ -324,6 +330,11 @@ class Context
     public function getTranslator(): TranslatorStub
     {
         return new TranslatorStub();
+    }
+
+    public function getTranslatorFromLocale(string $locale): TranslatorStub
+    {
+        return new TranslatorStub($locale);
     }
 
     public function __construct()

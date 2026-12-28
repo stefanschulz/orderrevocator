@@ -328,7 +328,7 @@ class OrderRevocatorFormModuleFrontController extends ModuleFrontController
     public function sendMails(string $customerName, string $orderReference, string $customerEmail, string $message, ?string $receivedAt = null, bool $merchantFirst = false): array
     {
         $revocation = $this->revocation($customerName, $orderReference, $customerEmail, $message, $receivedAt ?? date('Y-m-d H:i:s'));
-        $mailer = new RevocationMailer($this->context->getTranslator());
+        $mailer = new RevocationMailer($this->context);
 
         if ($merchantFirst) {
             $merchant = $mailer->sendToMerchant($revocation);

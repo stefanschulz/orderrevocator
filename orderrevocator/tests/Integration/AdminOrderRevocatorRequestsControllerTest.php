@@ -16,7 +16,7 @@ class AdminOrderRevocatorRequestsControllerTest extends TestCase
         Mail::reset();
         ModuleAdminController::$permissions = [];
         Shop::$contextIds = [1];
-        Configuration::$values = ['PS_MAIL_METHOD' => '2', 'PS_SHOP_EMAIL' => 'shop@example.com', 'PS_SHOP_NAME' => 'Example Shop'];
+        Configuration::$values = ['PS_MAIL_METHOD' => '2', 'PS_SHOP_EMAIL' => 'shop@example.com', 'PS_SHOP_NAME' => 'Example Shop', 'PS_LANG_DEFAULT' => '1'];
         (new RevocationRepository())->createTable();
     }
 
@@ -94,6 +94,7 @@ class AdminOrderRevocatorRequestsControllerTest extends TestCase
         $this->assertSame('revocation_customer', $mail['template']);
         $this->assertSame('max@example.com', $mail['to']);
         $this->assertSame(2, $mail['idLang']);
+        $this->assertSame('[de-DE] Confirmation of your cancellation request', $mail['subject'], "Not in the employee's language.");
         $this->assertEquals(RevocationRepository::MAIL_SENT, $this->records()[0]['customer_mail_status']);
     }
 

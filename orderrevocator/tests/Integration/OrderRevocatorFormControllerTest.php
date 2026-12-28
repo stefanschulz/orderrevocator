@@ -19,6 +19,7 @@ class OrderRevocatorFormControllerTest extends TestCase
         PrestaShopLogger::$log = [];
         Configuration::$values = [
             'PS_MAIL_METHOD' => '2',
+            'PS_LANG_DEFAULT' => '1',
             'PS_SHOP_EMAIL' => 'shop@example.com',
             'PS_SHOP_NAME' => 'Example Shop',
         ];
@@ -722,6 +723,47 @@ class OrderRevocatorFormControllerTest extends TestCase
             $this->assertStringContainsString('&lt;b&gt;not actually bold&lt;/b&gt;', $vars['{message}']);
             $this->assertStringContainsString('&#039;quoted&#039;', $vars['{message}']);
         }
+    }
+
+    /**
+     * @return array<string, array{0: int, 1: int, 2: string, 3: string}> default language, customer language and their locales
+     */
+    public static function languageCombinations(): array
+    {
+        return [
+            'German customer, English shop' => [1, 2, 'en-US', 'de-DE'],
+            'English customer, German shop' => [2, 1, 'de-DE', 'en-US'],
+        ];
+    }
+
+    /**
+     * @dataProvider languageCombinations
+     */
+    public function testMerchantMailIsInTheDefaultLanguageAndAnswersTheCustomer(int $default, int $customer, string $defaultLocale, string $customerLocale): void
+    {
+        Configuration::$values['PS_LANG_DEFAULT'] = (string) $default;
+        $controller = $this->newController();
+        $controller->context->language = new Language($customer);
+        $this->markFormAsRenderedInThePast($controller);
+        $_POST = $this->validPayload();
+
+        try {
+            $controller->initContent();
+        } catch (RedirectException $e) {
+            // accepted
+        }
+
+        [$customerMail, $merchantMail] = Mail::$log;
+
+        $this->assertSame($default, $merchantMail['idLang']);
+        $this->assertSame("[{$defaultLocale}] New cancellation request received: ORD12345", $merchantMail['subject']);
+        $this->assertSame('max@example.com', $merchantMail['replyTo']);
+        $this->assertSame('Max Mustermann', $merchantMail['replyToName']);
+        $this->assertSame(1, $merchantMail['idShop']);
+
+        $this->assertSame($customer, $customerMail['idLang']);
+        $this->assertSame("[{$customerLocale}] Confirmation of your cancellation request", $customerMail['subject']);
+        $this->assertNull($customerMail['replyTo']);
     }
 
     public function testTextPartOfTheMailsShowsTheInputAsTyped(): void
